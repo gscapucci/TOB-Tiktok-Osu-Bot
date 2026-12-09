@@ -385,6 +385,27 @@ No modo de teste, `#presente Rose` (ou `Fulano: #presente Rose`) simula um prese
 |---|---|---|
 | `presentes` | Qual som cada presente toca: `{"Rose": "fah"}` | `{}` (nenhum) |
 
+### Metas de curtidas
+
+Só no TikTok. A cada tantas curtidas na live, toca um dos sons: com uma meta de **100**, toca nas
+100, 200, 300 curtidas, e assim por diante. Dá para ter várias metas, cada uma com o seu som, por
+exemplo o `!ai` a cada 100 e o `!fah` a cada 1000. Se duas baterem juntas (nas 1000 curtidas, as
+duas), toca só a da maior.
+
+- **Pela página de configurações**, na parte **Metas de curtidas**: escreva de quantas em quantas
+  curtidas, escolha o som e clique em **Adicionar**. Ali também dá para trocar o som, testar e tirar.
+- **Pelo `config.json`**, na opção `metas_curtidas`: `{"100": "ai", "1000": "fah"}`.
+
+A contagem é o total de curtidas da live, que o TikTok informa. As que a live já tinha quando o
+programa conectou não tocam, e cair e voltar na mesma live não toca de novo. No `!mudo` não toca.
+Apagar um som pela página tira também as metas que usavam ele.
+
+No modo de teste, `#curtidas 150` simula 150 curtidas chegando.
+
+| Configuração | O que faz | Padrão |
+|---|---|---|
+| `metas_curtidas` | Qual som toca a cada tantas curtidas: `{"100": "ai"}` | `{}` (nenhuma) |
+
 ---
 
 ## 5. Comandos de moderação
@@ -667,6 +688,7 @@ configurações. Os comandos de chat que mudam uma configuração gravam no
 | Tempo entre sons | `!esperasom N` | `"espera_som": N` |
 | Comandos de som, o volume e o ligado de cada um | página, parte **Sons** | `"sons": {"ai": {"arquivo": "ai.mp3", "volume": 100, "ligado": true}}` |
 | Som de cada presente | página, parte **Presentes** | `"presentes": {"Rose": "fah"}` |
+| Som a cada tantas curtidas | página, parte **Metas de curtidas** | `"metas_curtidas": {"100": "ai"}` |
 | Tamanho das mensagens lidas | `!tamanho N` | `"tamanho_maximo": N` |
 | Fila de fala | `!fila N` | `"fila_maxima": N` |
 | Tamanho da fila de pedidos | `!limitepedidos N` | `"pedidos_maximos": N` |

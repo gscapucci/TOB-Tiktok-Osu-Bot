@@ -36,8 +36,9 @@ osu! (o tosu abre sozinho, se estiver na pasta tosu):  !np (mapa atual)  !pp  !r
     e avisos automáticos de mapa novo (AVISAR_MAPA) e de recorde de PP da live (AVISAR_RECORDE)
 
 Presentes: cada presente da live pode tocar um dos sons ("presentes": {"Rose": "fah"} no config.json).
+Metas de curtidas (TikTok): a cada tantas curtidas na live toca um som ("metas_curtidas": {"100": "ai"}).
 
-Sem live: rode com o usuário "teste" e digite as mensagens do chat na janela (#presente Rose simula um presente).
+Sem live: rode com o usuário "teste" e digite as mensagens do chat na janela (#presente Rose simula um presente, #curtidas 100 simula curtidas).
 
 Configurações: pelo config.json ou pela página http://localhost:8765 (WEB_PORTA),
     que muda tudo na hora, sem reabrir o programa.
@@ -64,7 +65,7 @@ from datetime import datetime, timedelta, timezone
 
 from TikTokLive import TikTokLiveClient
 from TikTokLive.client.errors import UserNotFoundError, UserOfflineError
-from TikTokLive.events import CommentEvent, ConnectEvent, DisconnectEvent, GiftEvent, JoinEvent
+from TikTokLive.events import CommentEvent, ConnectEvent, DisconnectEvent, GiftEvent, JoinEvent, LikeEvent
 
 # ---------------- Configurações ----------------
 # Estes são os valores padrão. Para mudar, use a página de configurações ou edite o
@@ -141,6 +142,9 @@ SONS = {"ai": {"arquivo": "ai-ai-ai.mp3", "volume": 100, "ligado": True},
 # presentes da live que tocam um dos SONS: "nome do presente": "som". ex.: {"Rose": "fah", "GG": "ai"}
 # O nome é o que aparece na janela quando alguém manda o presente (maiúsculas e espaços tanto faz).
 PRESENTES = {}
+# metas de curtidas do TikTok: a cada tantas curtidas na live, toca um dos SONS: "número": "som".
+# ex.: {"100": "ai", "1000": "fah"} toca o !ai a cada 100 curtidas e o !fah a cada 1000 (as duas juntas: só a maior)
+METAS_CURTIDAS = {}
 PEDIDOS_MAXIMOS = 30    # tamanho máximo da fila de pedidos de mapas do osu!
 PEDIDOS_POR_PESSOA = 1  # quantos pedidos cada pessoa pode ter na fila ao mesmo tempo (0 = sem limite)
 FILA_PEDIDOS = True     # False: cada !pedir vai direto para o seu chat do osu!, sem fila e sem a voz anunciar
@@ -185,7 +189,7 @@ PASTA_SONS = os.path.join(PASTA, "sons")  # onde ficam os arquivos dos SONS (a p
 OPCOES = {nome.lower(): nome for nome in (
     "TIKTOK_USUARIO", "TWITCH_CANAL", "VOZ", "SERVIDOR_VOZ", "CHAVE_AZURE", "REGIAO_AZURE", "CHAVE_GOOGLE", "VOZ_GOOGLE",
     "CHAVE_ELEVENLABS", "VOZ_ELEVENLABS", "CHAVE_OPENAI", "VOZ_OPENAI", "VOZ_PIPER", "VOZ_KOKORO", "VELOCIDADE", "VOLUME", "LER_NOME", "LER_PLATAFORMA", "TAMANHO_MAXIMO", "FILA_MAXIMA", "PALAVRAS_BLOQUEADAS",
-    "USUARIOS_SILENCIADOS", "PREFIXO", "MODERADORES", "ESPERA_COMANDO", "ESPERA_SOM", "SONS", "PRESENTES", "PEDIDOS_MAXIMOS", "PEDIDOS_POR_PESSOA", "FILA_PEDIDOS", "PEDIR_COM_PRESENTE", "PRESENTE_GERAL_LIVES", "COMANDOS_DESATIVADOS", "ATALHOS",
+    "USUARIOS_SILENCIADOS", "PREFIXO", "MODERADORES", "ESPERA_COMANDO", "ESPERA_SOM", "SONS", "PRESENTES", "METAS_CURTIDAS", "PEDIDOS_MAXIMOS", "PEDIDOS_POR_PESSOA", "FILA_PEDIDOS", "PEDIR_COM_PRESENTE", "PRESENTE_GERAL_LIVES", "COMANDOS_DESATIVADOS", "ATALHOS",
     "TOSU_URL", "AVISAR_MAPA", "AVISAR_RECORDE", "OSU_USUARIO", "OSU_IRC_SENHA", "WEB_PORTA", "WEB_REDE_LOCAL", "ABRIR_PAGINA")}
 OPCOES_ANTIGAS = ("janela_pedidos", "atalho_proximo")  # opções de versões anteriores: ignoradas sem aviso
 # (o atalho_proximo virou um dos ATALHOS: carregar_config passa ele para lá)
@@ -261,6 +265,9 @@ def aplicar_config(config: dict) -> list:
         if nome == "PRESENTES":
             valor, avisos_presentes = conferir_presentes(valor)
             avisos += avisos_presentes
+        if nome == "METAS_CURTIDAS":
+            valor, avisos_metas = conferir_metas(valor)
+            avisos += avisos_metas
         if nome == "SERVIDOR_VOZ":
             valor = valor.strip().lower()
             if valor not in SERVIDORES_VOZ:
@@ -330,6 +337,9 @@ def carregar_config():
     for presente, som in PRESENTES.items():
         if som not in SONS:
             print(f"*** presente \"{presente}\": não tem nenhum som {PREFIXO}{som} em \"sons\".")
+    for meta, som in METAS_CURTIDAS.items():
+        if som not in SONS:
+            print(f"*** meta de {meta} curtidas: não tem nenhum som {PREFIXO}{som} em \"sons\".")
     # versão nova com opções novas: acrescenta só elas, com o valor padrão, sem mexer no resto.
     # Com algum aviso não grava, para não apagar o que a pessoa ainda precisa corrigir.
     novas = [chave for chave in OPCOES if chave not in {c.lower() for c in config}]
@@ -1761,6 +1771,73 @@ def receber_presente(user, presente: str, id_presente, streaking: bool, quantida
     tocar_som(arquivo)
 
 
+# ---------------- Metas de curtidas do TikTok (METAS_CURTIDAS no config.json) ----------------
+# O TikTok manda, junto com as curtidas, o total da live. A cada vez que o total passa de um múltiplo da meta
+# (100, 200, 300... na meta de 100), toca o som dela. O que a live já tinha quando o programa conectou não toca.
+curtidas_total = None  # total da live na última vez (None = ainda não chegou nenhuma nesta live)
+marcas_curtidas = {}   # meta -> quantas vezes ela já foi batida (total // meta)
+sala_curtidas = ""     # a live das curtidas: numa live nova, a contagem recomeça
+
+
+def conferir_metas(metas: dict) -> tuple:
+    """ "1.000": "!Fah" -> "1000": "fah". Devolve (metas arrumadas, em ordem, avisos)."""
+    limpas, avisos = {}, []
+    for meta, som in metas.items():
+        texto = re.sub(r"[\s.]", "", meta)  # "1.000" e "1 000" também valem
+        som = nome_de_som(som.lstrip(PREFIXO))
+        if not texto.isdigit() or int(texto) < 1:
+            avisos.append(f"a meta de curtidas \"{meta}\" precisa ser um número inteiro (ex.: \"100\"). Ignorei.")
+        elif not som:
+            avisos.append(f"a meta de {meta} curtidas precisa de um som. Ignorei.")
+        elif str(int(texto)) in limpas:
+            avisos.append(f"a meta de {meta} curtidas aparece duas vezes. Usei a primeira.")
+        else:
+            limpas[str(int(texto))] = som
+    return dict(sorted(limpas.items(), key=lambda kv: int(kv[0]))), avisos
+
+
+def nova_live_curtidas(sala):
+    """Conectou numa live: se for outra (não a mesma que caiu e voltou), as metas recomeçam do total dela."""
+    global curtidas_total, sala_curtidas
+    if str(sala or "") != sala_curtidas:
+        sala_curtidas, curtidas_total = str(sala or ""), None
+        marcas_curtidas.clear()
+
+
+def receber_curtidas(total: int):
+    """Chegaram curtidas: total é o total da live até agora. Toca o som da maior meta que foi batida."""
+    global curtidas_total
+    if total <= 0:
+        return
+    if curtidas_total is None:  # a primeira desta live: o que já tinha não conta
+        curtidas_total = total
+        marcas_curtidas.clear()
+        marcas_curtidas.update({int(m): total // int(m) for m in METAS_CURTIDAS})
+        return
+    if total <= curtidas_total:  # o TikTok às vezes manda um total atrasado
+        return
+    anterior, curtidas_total = curtidas_total, total
+    batidas = []
+    for meta, som in METAS_CURTIDAS.items():
+        meta = int(meta)
+        antes = marcas_curtidas.get(meta, anterior // meta)  # meta criada agora: conta a partir de agora
+        marcas_curtidas[meta] = total // meta
+        if total // meta > antes:
+            batidas.append((meta, som))
+    if not batidas:
+        return
+    meta, som = max(batidas)
+    alcancado = numero(total // meta * meta)
+    if pausado:
+        print(f"[{alcancado} curtidas na live: no mudo, o som {PREFIXO}{som} não tocou]")
+        return
+    arquivo = sons_disponiveis().get(som)
+    if not arquivo:
+        print(f"[{alcancado} curtidas na live: não achei o som {PREFIXO}{som} (ou o arquivo dele)]")
+        return
+    print(f"[{alcancado} curtidas na live: som {PREFIXO}{som}]")
+    tocar_som(arquivo)
+
 
 def ajuda(lista, titulo: str) -> str:
     nomes = [FALADO.get(c, c) for c in lista if not desativado(c)]
@@ -2425,6 +2502,7 @@ class PaginaConfig(http.server.BaseHTTPRequestHandler):
                 "sons_faltando": faltando, "senha_salva": bool(OSU_IRC_SENHA.strip()),
                 "salvas": {k: bool(globals()[OPCOES[k]].strip()) for k in SECRETAS},
                 "presentes": [{"presente": p, "som": s, "existe": s in SONS} for p, s in PRESENTES.items()],
+                "metas": [{"meta": m, "som": s, "existe": s in SONS} for m, s in METAS_CURTIDAS.items()],
                 "presentes_vistos": [p for p in reversed(presentes_vistos) if not presente_configurado(p)]}
 
     def mexer_nos_presentes(self, d: dict):
@@ -2457,6 +2535,35 @@ class PaginaConfig(http.server.BaseHTTPRequestHandler):
         print(f"[presente {nome}: som {PREFIXO}{som}, pela página]")
         return {"mensagem": f"Pronto: o {nome} toca {PREFIXO}{som}.", **self.dados_da_pagina()}, 200
 
+    def mexer_nos_metas(self, d: dict):
+        """Página: criar ou mudar uma meta de curtidas, testar o som dela ou tirar. Devolve (resposta, código)."""
+        acao = d.get("acao")
+        meta = re.sub(r"[\s.]", "", str(d.get("meta", "")))
+        if not meta.isdigit() or int(meta) < 1:
+            return {"erro": "Escreva de quantas em quantas curtidas (um número inteiro, como 100)."}, 400
+        meta = str(int(meta))
+        if acao in ("tocar", "apagar") and meta not in METAS_CURTIDAS:
+            return {"erro": "Não achei essa meta. Clique em Recarregar."}, 404
+        if acao == "tocar":
+            som = sons_disponiveis().get(METAS_CURTIDAS[meta])
+            if not som:
+                return {"erro": f"Não achei o som {PREFIXO}{METAS_CURTIDAS[meta]} (ou o arquivo dele)."}, 404
+            tocar_som(som)
+            return {"mensagem": f"Tocando o som da meta de {numero(int(meta))} curtidas."}, 200
+        if acao == "apagar":
+            mudar_config({"metas_curtidas": {m: s for m, s in METAS_CURTIDAS.items() if m != meta}})
+            print(f"[meta de {meta} curtidas tirada pela página]")
+            return {"mensagem": f"A meta de {numero(int(meta))} curtidas foi tirada.", **self.dados_da_pagina()}, 200
+        if acao != "salvar":
+            return {"erro": "dados inválidos"}, 400
+        som = nome_de_som(str(d.get("som", "")))
+        if som not in SONS:
+            return {"erro": "Escolha um dos sons. Para um som novo, crie antes em Sons."}, 400
+        mudar_config({"metas_curtidas": {**METAS_CURTIDAS, meta: som}})
+        print(f"[meta de {meta} curtidas: som {PREFIXO}{som}, pela página]")
+        return {"mensagem": f"Pronto: a cada {numero(int(meta))} curtidas toca {PREFIXO}{som}.",
+                **self.dados_da_pagina()}, 200
+
     def mexer_nos_sons(self, d: dict):
         """Página: tocar, apagar, adicionar, ligar/desligar ou mudar o volume de um som. Devolve (resposta, código)."""
         acao = d.get("acao")
@@ -2487,12 +2594,16 @@ class PaginaConfig(http.server.BaseHTTPRequestHandler):
         if acao == "apagar":
             arquivo = SONS[nome]["arquivo"]
             de_presentes = [p for p, s in PRESENTES.items() if s == nome]
+            de_metas = [m for m, s in METAS_CURTIDAS.items() if s == nome]
             mudar_config({"sons": {n: s for n, s in SONS.items() if n != nome},
-                          "presentes": {p: s for p, s in PRESENTES.items() if s != nome}})
+                          "presentes": {p: s for p, s in PRESENTES.items() if s != nome},
+                          "metas_curtidas": {m: s for m, s in METAS_CURTIDAS.items() if s != nome}})
             print(f"[som {PREFIXO}{nome} apagado pela página]")
             mensagem = f"Som {PREFIXO}{nome} apagado."
             if de_presentes:
                 mensagem += f" Estes presentes não tocam mais som: {', '.join(de_presentes)}."
+            if de_metas:
+                mensagem += f" Estas metas de curtidas não tocam mais som: {', '.join(de_metas)}."
             # o arquivo só vai embora se for da pasta sons e nenhum outro som usar
             if not os.path.isabs(arquivo) and arquivo not in (s["arquivo"] for s in SONS.values()):
                 try:
@@ -2561,7 +2672,7 @@ class PaginaConfig(http.server.BaseHTTPRequestHandler):
 
     def do_POST(self):
         # exigir JSON faz o navegador barrar envios vindos de outros sites
-        if not self.host_ok() or self.path not in ("/api/config", "/api/sons", "/api/presentes", "/api/testar_voz") or \
+        if not self.host_ok() or self.path not in ("/api/config", "/api/sons", "/api/presentes", "/api/metas", "/api/testar_voz") or \
                 not (self.headers.get("Content-Type") or "").startswith("application/json"):
             return self.responder(403, "text/plain; charset=utf-8", b"acesso negado")
         try:
@@ -2577,6 +2688,8 @@ class PaginaConfig(http.server.BaseHTTPRequestHandler):
             return self.responder_json(*self.mexer_nos_sons(dados))
         if self.path == "/api/presentes":
             return self.responder_json(*self.mexer_nos_presentes(dados))
+        if self.path == "/api/metas":
+            return self.responder_json(*self.mexer_nos_metas(dados))
         if self.path == "/api/testar_voz":
             servidor, _ = voz_em_uso()
             falar("Testando a voz. Um, dois, três.")
@@ -2992,6 +3105,21 @@ button.principal { background: var(--destaque); border-color: var(--destaque); c
   </section>
 
   <section>
+    <h2>Metas de curtidas</h2>
+    <p class="sub" style="margin:4px 0 0">Só no TikTok. A cada tantas curtidas na live, toca o som escolhido: com uma
+      meta de 100, toca nas 100, 200, 300 curtidas... Se duas metas baterem juntas (100 e 1000, nas 1000 curtidas),
+      toca só a da maior. As curtidas que a live já tinha quando o programa conectou não contam. No mudo não toca.
+      Fica no config.json, em "metas_curtidas".</p>
+    <div id="lista_metas"></div>
+    <label for="meta_numero">Nova meta<small>De quantas em quantas curtidas o som toca.</small></label>
+    <div class="novo">
+      <input type="number" id="meta_numero" min="1" step="1" placeholder="ex.: 100">
+      <select id="meta_som" aria-label="Som da nova meta"></select>
+      <button type="button" id="meta_adicionar">Adicionar</button>
+    </div>
+  </section>
+
+  <section>
     <h2>Pedidos de mapas</h2>
     <label for="pedidos_maximos">Tamanho máximo da fila de pedidos<small>Com a fila cheia, novos pedidos são recusados. No chat: !limitepedidos 20.</small></label>
     <input type="number" id="pedidos_maximos" min="1">
@@ -3110,6 +3238,7 @@ function mostrarSons(d) {
   $("sons_faltando").textContent = d.sons_faltando.length ? "Estes não tocam, porque o arquivo não está na pasta sons: " +
     d.sons_faltando.join("; ") + "." : "";
   mostrarPresentes(d);
+  mostrarMetas(d);
   // sugestões da caixa do comando dos atalhos: os comandos e os sons
   $("comandos_atalho").replaceChildren(...d.comandos.concat(d.sons.map(s => s.nome)).map(x => new Option(p + x)));
 }
@@ -3190,6 +3319,36 @@ function mostrarPresentes(d) {
   if (d.sons.some(x => x.nome === escolhido)) $("presente_som").value = escolhido;
   $("presente_som").setAttribute("aria-label", "Som do novo presente");
   $("presentes_vistos").replaceChildren(...d.presentes_vistos.map(p => new Option(p, p)));
+}
+
+function mostrarMetas(d) {
+  const mil = n => Number(n).toLocaleString("pt-BR");
+  $("lista_metas").replaceChildren(...(d.metas.length ? d.metas.map(x => {
+    const linha = el("div", x.existe ? "som" : "som desligado"), texto = el("span"), som = escolhaDeSom(d, x.som),
+          tocar = el("button", "", "Testar"), apagar = el("button", "", "Tirar");
+    tocar.type = apagar.type = "button";
+    texto.append("A cada ", el("b", "", mil(x.meta)), " curtidas");
+    if (!x.existe) texto.append(el("small", "", "Esse som não existe mais: escolha outro."));
+    som.setAttribute("aria-label", "Som da meta de " + x.meta + " curtidas");
+    som.onchange = async () => {
+      if (!await sons({acao: "salvar", meta: x.meta, som: som.value}, "/api/metas")) som.value = x.som;
+    };
+    tocar.onclick = () => sons({acao: "tocar", meta: x.meta}, "/api/metas");
+    apagar.onclick = () => confirm("Tirar a meta de " + mil(x.meta) + " curtidas?") &&
+      sons({acao: "apagar", meta: x.meta}, "/api/metas");
+    linha.append(texto, som, tocar, apagar);
+    return linha;
+  }) : [el("small", "", "Nenhuma meta de curtidas ainda.")]));
+  const escolhido = $("meta_som").value;
+  $("meta_som").replaceWith(Object.assign(escolhaDeSom(d, ""), {id: "meta_som"}));
+  if (d.sons.some(x => x.nome === escolhido)) $("meta_som").value = escolhido;
+  $("meta_som").setAttribute("aria-label", "Som da nova meta");
+}
+
+async function adicionarMeta() {
+  const meta = $("meta_numero").value.trim();
+  if (!meta) return status("Escreva de quantas em quantas curtidas (ex.: 100).", true);
+  if (await sons({acao: "salvar", meta, som: $("meta_som").value}, "/api/metas")) $("meta_numero").value = "";
 }
 
 async function adicionarPresente() {
@@ -3394,6 +3553,8 @@ $("servidor_voz").onchange = mostrarServidor;
 $("testar_voz").onclick = testarVoz;
 $("som_adicionar").onclick = adicionarSom;
 $("presente_adicionar").onclick = adicionarPresente;
+$("meta_adicionar").onclick = adicionarMeta;
+$("meta_numero").onkeydown = e => { if (e.key === "Enter") adicionarMeta(); };
 $("presente_nome").onkeydown = e => { if (e.key === "Enter") adicionarPresente(); };
 $("recarregar").onclick = carregar;
 carregar();
@@ -3459,11 +3620,14 @@ def modo_teste():
           "  oi                -> mensagem sua (você é o dono: pode usar os comandos de moderação)\n"
           "  Fulano: oi        -> mensagem de outra pessoa, chamada Fulano\n"
           "  #presente Rose    -> alguém manda o presente Rose (Fulano: #presente Rose também vale)\n"
+          "  #curtidas 150     -> chegam 150 curtidas (para testar as metas de curtidas)\n"
           "  twitch Fulano: oi -> mensagem de Fulano na Twitch (twitch oi = você na Twitch;\n"
           "                       twitch Fulano: #presente Sub, ou Bits, ou Sub de presente)\n"
           "  sair (ou Ctrl+C)  -> fecha\n"
           "Atenção: apelidos e pedidos ficam gravados de verdade (apelidos.txt e pedidos.txt).\n")
     falar("Modo de teste ligado.")
+    global curtidas_total
+    curtidas_total = 0  # no teste, a live começa sem curtidas
     while True:
         try:
             linha = input().strip()
@@ -3472,6 +3636,11 @@ def modo_teste():
         if linha.lower() == "sair":
             break
         if not linha:
+            continue
+        m = re.fullmatch(r"#curtidas\s+(\d+)", linha, re.IGNORECASE)
+        if m:
+            receber_curtidas(curtidas_total + int(m.group(1)))
+            print(f"[a live tem {numero(curtidas_total)} curtidas]")
             continue
         da_twitch = linha.lower().startswith("twitch ")
         if da_twitch:
@@ -3915,6 +4084,7 @@ def ler_tiktok(usuario: str):
             falar(f"Conectado ao chat da live{do_tiktok}.")
         ja_conectou = True
         with trava_chat:
+            nova_live_curtidas(event.room_id)
             avisar_geral(comecou_live(event.room_id))
 
     @client.on(DisconnectEvent)
@@ -3936,6 +4106,11 @@ def ler_tiktok(usuario: str):
                 return
             receber_presente(event.user, event.gift.name or f"presente {event.gift.id}", event.gift.id,
                              event.streaking, event.repeat_count or 1, usuario)
+
+    @client.on(LikeEvent)
+    async def ao_curtir(event: LikeEvent):
+        with trava_chat:
+            receber_curtidas(event.total or 0)
 
     print(f"Conectando a @{usuario}... (Ctrl+C para sair)")
     ficar_na_live(client, usuario)

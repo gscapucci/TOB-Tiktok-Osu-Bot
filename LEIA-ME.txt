@@ -165,6 +165,10 @@ CONFIGURAÇÕES
                          ex.: "presentes": {"Rose": "fah", "Finger Heart": "zap"}
                          Numa sequência (combo) toca uma vez. Não espera o espera_som e toca
                          mesmo com o som desligado. Mais fácil: na página, em Presentes.
+  metas_curtidas         só no TikTok: qual som toca a cada tantas curtidas na live.
+                         ex.: "metas_curtidas": {"100": "ai", "1000": "fah"} toca o !ai a cada
+                         100 curtidas e o !fah a cada 1000 (as duas juntas: só a maior).
+                         Mais fácil: na página, em Metas de curtidas.
   pedidos_maximos        quantos pedidos de mapas cabem na fila
   pedidos_por_pessoa     quantos pedidos cada pessoa pode ter na fila (0 = sem limite;
                          não vale para você e os mods)

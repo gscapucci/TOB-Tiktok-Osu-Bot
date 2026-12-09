@@ -281,6 +281,7 @@ s.append(tabela(["Você digita", "O que acontece"], [
     ["oi gente", "Mensagem sua. Você é o dono da live, então os comandos de moderação funcionam."],
     [f"Fulano: {cmd('!top')}", "Mensagem de outra pessoa, chamada Fulano. Bom para testar o que o público vê."],
     ["twitch Fulano: oi", "O mesmo, mas vindo da Twitch (<b>twitch oi</b> é você na Twitch)."],
+    ["#curtidas 150", "Chegam 150 curtidas, para testar as metas de curtidas."],
     ["sair", "Fecha o programa."],
 ], [45, 125]))
 s.append(Spacer(1, 6))
@@ -350,6 +351,14 @@ s.append(dica("Na Twitch, os presentes se chamam <b>Bits</b> (cada vez que algu�
 s.append(atencao("Numa sequência de presentes (combo), o som toca uma vez, no começo. O som do presente não espera "
                  "os 10 segundos entre sons e toca mesmo com o som desligado (o desligado vale só para o comando "
                  "do chat). No !mudo, e para as pessoas silenciadas, não toca."))
+s.append(p("Metas de curtidas", h2))
+s.append(p("Só no TikTok. A cada tantas curtidas na live, toca um dos sons: com uma meta de <b>100</b>, toca nas 100, "
+           "200, 300 curtidas, e assim por diante. Dá para ter várias metas, cada uma com o seu som, por exemplo o "
+           f"{cmd('!ai')} a cada 100 e o {cmd('!fah')} a cada 1000. Na parte <b>Metas de curtidas</b> da página, "
+           "escreva de quantas em quantas curtidas, escolha o som e clique em <b>Adicionar</b>. No config.json fica em "
+           "<b>metas_curtidas</b>, por exemplo <b>\"metas_curtidas\": {\"100\": \"ai\"}</b>."))
+s.append(dica("Se duas metas baterem juntas (nas 1000 curtidas, a de 100 e a de 1000), toca só a da maior. As curtidas "
+              "que a live já tinha quando o programa conectou não contam, e no !mudo não toca."))
 
 # ---------- 5 ----------
 s += [PageBreak(), p("5. Comandos de moderação", h1),
@@ -779,6 +788,8 @@ s.append(opcoes([
              "Mais fácil pela página, em Sons."),
     ("presentes", "Qual som toca quando alguém manda cada presente: o nome do presente e o som, sem o !. "
                   "Ex.: <b>{\"Rose\": \"fah\"}</b>. Mais fácil pela página, em Presentes."),
+    ("metas_curtidas", "Só no TikTok: qual som toca a cada tantas curtidas na live. "
+                       "Ex.: <b>{\"100\": \"ai\"}</b>. Mais fácil pela página, em Metas de curtidas."),
     ("comandos_desativados", "Comandos desligados, sem o !. Eles passam a ser ignorados em silêncio "
                              "e saem do !comandos. Ex.: <b>[\"copiar\", \"top\"]</b>."),
 ]))
