@@ -1,5 +1,5 @@
 ﻿LEITOR DE CHAT
-Lê o chat da sua live do TikTok em voz alta, responde a comandos
+Lê o chat da sua live do TikTok e/ou da Twitch em voz alta, responde a comandos
 e se conecta ao osu! para falar do mapa, do PP e do seu rank.
 
 O guia completo está no arquivo "Guia de uso - Leitor de Chat.pdf".
@@ -21,6 +21,12 @@ COMO USAR EM CADA LIVE
   Se a conexão cair no meio da live, ele avisa pela voz e volta sozinho.
 
   Para encerrar: Ctrl+C na janela do programa e depois Enter.
+
+  TWITCH: o programa também lê o chat da Twitch, sozinho ou junto com o TikTok.
+  Na primeira vez ele pergunta o canal (o que vem depois de twitch.tv/); Enter pula.
+  Tudo funciona igual. Quem é da Twitch aparece como twitch:fulano (nos moderadores,
+  silenciados e apelidos). Bits, Sub e Sub de presente são os presentes da Twitch.
+  Para a voz falar de onde veio a mensagem: !plataforma (ou ler_plataforma).
 
   Para testar sem estar ao vivo, aperte T na contagem ao abrir
   (ou digite "teste" no lugar do usuário). Para trocar de usuário, aperte U.
@@ -109,6 +115,7 @@ CONFIGURAÇÕES
 
   O que é cada opção do config.json:
   tiktok_usuario         seu usuário do TikTok, sem @ (guardado na primeira vez que você digita)
+  twitch_canal           seu canal da Twitch, o que vem depois de twitch.tv/ ("" = sem Twitch)
   voz                    voz que fala: "pt-BR-FranciscaNeural", "pt-BR-ThalitaMultilingualNeural",
                          "pt-BR-AntonioNeural", "pt-PT-RaquelNeural", "pt-PT-DuarteNeural"
                          ou "windows" (funciona sem internet). Também há vozes de outros
@@ -134,13 +141,14 @@ CONFIGURAÇÕES
   velocidade             velocidade da voz, de -10 (lenta) a 10 (rápida)
   volume                 volume da voz, de 0 a 100
   ler_nome               true: fala "Fulano disse: ..." antes da mensagem; false: só a mensagem
+  ler_plataforma         true: fala de onde veio ("Fulano, na Twitch, disse: ...")
   tamanho_maximo         mensagens com mais letras que isso são cortadas
   fila_maxima            quantas mensagens esperam para ser lidas; com o chat rápido,
                          as mais antigas são descartadas
   palavras_bloqueadas    mensagens com estas palavras não são lidas. ex.: ["spam", "palavrão"]
-  usuarios_silenciados   usuários do TikTok (sem @) que a voz não lê e cujos comandos são ignorados
+  usuarios_silenciados   usuários (sem @; os da Twitch como twitch:fulano) que a voz não lê e cujos comandos são ignorados
   prefixo                símbolo que começa os comandos do chat (o "!" de !pedir)
-  moderadores            usuários do TikTok (sem @) que podem usar os comandos de moderação
+  moderadores            usuários (sem @; os da Twitch como twitch:fulano) que podem usar os comandos de moderação
   espera_comando         segundos que cada pessoa espera entre um comando e outro
   espera_som             segundos entre um som e outro, para o chat todo
   sons                   os comandos de som: o comando (sem !), o arquivo da pasta sons, o

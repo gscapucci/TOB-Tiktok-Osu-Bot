@@ -138,7 +138,7 @@ def capa(c, doc):
     c.drawString(25 * mm, 132 * mm, "Leitor de Chat")
     c.setFont("Segoe", 15)
     c.setFillColor(colors.HexColor("#C9CDD8"))
-    c.drawString(25 * mm, 120 * mm, "Chat da live do TikTok em voz alta,")
+    c.drawString(25 * mm, 120 * mm, "Chat da live do TikTok e da Twitch em voz alta,")
     c.drawString(25 * mm, 113 * mm, "comandos e integração com o osu!")
     c.setFillColor(ROSA)
     c.rect(25 * mm, 104 * mm, 30 * mm, 1.5 * mm, stroke=0, fill=1)
@@ -172,7 +172,7 @@ s.append(PageBreak())
 
 # ---------- 1 ----------
 s += [p("1. O que o app faz", h1),
-      p("O <b>Leitor de Chat</b> acompanha a sua live do TikTok e fala em voz alta tudo o que o "
+      p("O <b>Leitor de Chat</b> acompanha a sua live do TikTok e/ou da Twitch e fala em voz alta tudo o que o "
         "chat escreve. Além disso, o público pode usar comandos, e o app se conecta ao osu! para "
         "falar sobre o mapa que você está jogando.", sub)]
 s.append(tabela(["Recurso", "O que faz"], [
@@ -182,8 +182,9 @@ s.append(tabela(["Recurso", "O que faz"], [
     ["<b>Pedidos de mapas</b>", "O chat pede mapas do osu!, eles entram numa fila e você abre um por um."],
     ["<b>osu! ao vivo</b>", "Anuncia o mapa que você começou e o recorde de PP da live."],
     ["<b>Registro da live</b>", "Planilha com quem entrou, a que horas e quantas mensagens mandou."],
+    ["<b>TikTok e Twitch</b>", "Lê uma das duas ou as duas juntas, com tudo funcionando igual."],
 ], [42, 128]))
-s.append(dica("O app <b>não escreve</b> no chat do TikTok, ele só lê. Por isso todas as respostas "
+s.append(dica("O app <b>não escreve</b> no chat do TikTok nem no da Twitch, ele só lê. Por isso todas as respostas "
               "aos comandos são dadas <b>pela voz</b>."))
 
 # ---------- 2 ----------
@@ -213,7 +214,7 @@ s.append(passos([
                               "<b>Enter</b> (ou preencha na página de configurações, que abre junto). Ele fica guardado: das próximas vezes o programa entra sozinho em "
                               "5 segundos. Ele abre o <b>tosu</b> sozinho, numa janela separada: deixe ela aberta "
                               "durante a live."),
-    ("Comece a live no TikTok", "Pode ser antes ou depois de abrir o programa: se a live ainda não começou, "
+    ("Comece a live", "No TikTok e/ou na Twitch. Pode ser antes ou depois de abrir o programa: se a live ainda não começou, "
                                 "ele espera e conecta sozinho."),
     ("Pronto!", "A voz fala “Conectado ao chat da live.” e começa a ler as mensagens. "
                 "Para mudar as configurações durante a live, abra <b>http://localhost:8765</b> no navegador (seção 8)."),
@@ -228,6 +229,23 @@ s.append(dica("Se a conexão com a live cair, a voz avisa “Caiu a conexão com
 s.append(atencao("Se aparecer <b>Não achei a live de @fulano</b>, o usuário pode estar errado: troque na "
                  "página de configurações e abra o programa de novo. Quem nunca fez live também vê essa "
                  "mensagem até começar a primeira."))
+
+s.append(p("Twitch", h2))
+s.append(p("O programa também lê o chat da <b>Twitch</b>, sozinho ou junto com o TikTok, para quem faz live nas duas "
+           "ao mesmo tempo. Na primeira vez, depois do usuário do TikTok, ele pergunta o seu canal da Twitch (o que vem "
+           "depois de twitch.tv/). Aperte <b>Enter</b> para pular o que você não usa. O canal também pode ser trocado na "
+           "página de configurações. Não precisa de conta, senha nem token: o programa só lê o chat."))
+s += itens([
+    "Tudo funciona igual nas duas: voz, comandos, sons, pedidos, presentes e planilha.",
+    "Quem é da Twitch aparece como <b>twitch:fulano</b>. O fulano do TikTok e o da Twitch são pessoas "
+    f"diferentes. Num comando como {cmd('!mod fulano')}, o nome vale para a plataforma de onde o comando veio; "
+    "para a outra, escreva <b>twitch:fulano</b> ou <b>tiktok:fulano</b>.",
+    "Os moderadores do seu canal na Twitch não viram moderadores do programa sozinhos: use "
+    f"{cmd('!mod fulano')} no chat da Twitch.",
+    "Presentes da Twitch: <b>Bits</b>, <b>Sub</b> (sub e resub) e <b>Sub de presente</b> (seção 4).",
+    "Com as duas ligadas, a janela mostra <b>[Twitch]</b> ou <b>[TikTok]</b> antes de cada mensagem. Para a "
+    f"voz falar também (“Fulano, na Twitch, disse: oi”), use {cmd('!plataforma')} ou ligue na página.",
+])
 
 s.append(p("Como a voz lê o chat", h2))
 s += itens([
@@ -262,6 +280,7 @@ s.append(p("Para experimentar a voz, os comandos e as configurações antes da l
 s.append(tabela(["Você digita", "O que acontece"], [
     ["oi gente", "Mensagem sua. Você é o dono da live, então os comandos de moderação funcionam."],
     [f"Fulano: {cmd('!top')}", "Mensagem de outra pessoa, chamada Fulano. Bom para testar o que o público vê."],
+    ["twitch Fulano: oi", "O mesmo, mas vindo da Twitch (<b>twitch oi</b> é você na Twitch)."],
     ["sair", "Fecha o programa."],
 ], [45, 125]))
 s.append(Spacer(1, 6))
@@ -325,6 +344,9 @@ s.append(p("Um presente da live pode tocar um dos sons: por exemplo, quando algu
 s.append(dica("O nome do presente é o que aparece na janela do programa quando alguém manda um, como "
               "<b>[presente Rose de Fulano]</b>. Os que já chegaram na live aparecem como sugestão na página. "
               "Maiúsculas e espaços tanto faz."))
+s.append(dica("Na Twitch, os presentes se chamam <b>Bits</b> (cada vez que alguém manda bits), <b>Sub</b> (sub e "
+              "resub) e <b>Sub de presente</b> (alguém dá subs: o som toca uma vez, e cada sub vale um pedido no "
+              "pedido por presente)."))
 s.append(atencao("Numa sequência de presentes (combo), o som toca uma vez, no começo. O som do presente não espera "
                  "os 10 segundos entre sons e toca mesmo com o som desligado (o desligado vale só para o comando "
                  "do chat). No !mudo, e para as pessoas silenciadas, não toca."))
@@ -364,6 +386,7 @@ s.append(tabela(["Comando", "O que faz"], [
     [cmd("!volume 70"), f"Muda o volume, de 0 a 100. {cmd('!volume +10')} e {cmd('!volume -10')} sobem e "
                         "descem a partir do volume de agora."],
     [cmd("!nomes"), "Liga ou desliga o “Fulano disse:” antes das mensagens."],
+    [cmd("!plataforma"), "Liga ou desliga a voz falar de onde veio a mensagem: “Fulano, na Twitch, disse:”."],
     [cmd("!bloquear palavra"), "Mensagens com essa palavra deixam de ser lidas. A voz não repete a palavra."],
     [cmd("!desbloquear palavra"), "Volta a ler mensagens com essa palavra."],
     [cmd("!silenciar Fulano"), "A voz para de ler a pessoa e os comandos dela são ignorados. Aceita o nome que "
@@ -387,7 +410,7 @@ s.append(dica(f"Valores fora da faixa usam o limite mais próximo: {cmd('!volume
               "daria para religar."))
 s.append(p("Só para você", h2))
 s.append(tabela(["Comando", "O que faz"], [
-    [cmd("!mod usuario"), "Torna alguém moderador (usuário do TikTok, sem o @)."],
+    [cmd("!mod usuario"), "Torna alguém moderador (o usuário, sem o @; para a outra plataforma, twitch:usuario ou tiktok:usuario)."],
     [cmd("!desmod usuario"), "Tira alguém dos moderadores."],
 ], [42, 128]))
 s.append(p("Atalhos", h2))
@@ -600,6 +623,7 @@ s.append(p("Tudo o que está na coluna “No config.json” também pode ser mud
 s.append(tabela(["Função", "Durante a live", "No config.json"], [
     ["Ler o chat", f"{cmd('!mudo')} / {cmd('!voltar')}", "—"],
     ["“Fulano disse:”", cmd("!nomes"), '"ler_nome": true / false'],
+    ["De onde veio (TikTok/Twitch)", cmd("!plataforma"), '"ler_plataforma": true / false'],
     ["Velocidade da voz", cmd("!velocidade 5"), '"velocidade": 5'],
     ["Volume", cmd("!volume 70"), '"volume": 70'],
     ["Palavras bloqueadas", f"{cmd('!bloquear')} / {cmd('!desbloquear')}", '"palavras_bloqueadas": ["palavra"]'],
@@ -710,6 +734,7 @@ s.append(p("Todas as opções", h2))
 s.append(p("<b>Live</b>", rotulo))
 s.append(opcoes([
     ("tiktok_usuario", "Seu usuário do TikTok, sem o @. É guardado na primeira vez que você digita."),
+    ("twitch_canal", "Seu canal da Twitch, o que vem depois de twitch.tv/. Vazio: sem Twitch."),
 ]))
 s.append(Spacer(1, 8))
 s.append(p("<b>Voz e leitura do chat</b>", rotulo))
@@ -730,19 +755,20 @@ s.append(opcoes([
     ("velocidade", "Velocidade da voz, de <b>-10</b> (bem lenta) a <b>10</b> (bem rápida)."),
     ("volume", "Volume da voz, de <b>0</b> a <b>100</b>."),
     ("ler_nome", "<b>true</b>: fala “Fulano disse: mensagem”. <b>false</b>: fala só a mensagem."),
+    ("ler_plataforma", "<b>true</b>: fala de onde veio a mensagem, “Fulano, na Twitch, disse: mensagem”."),
     ("tamanho_maximo", "Quantos caracteres de cada mensagem são lidos. O resto é cortado."),
     ("fila_maxima", "Quantas mensagens podem ficar esperando a voz. Se o chat passar disso, "
                     "as mais antigas são puladas, para a voz não ficar atrasada."),
     ("palavras_bloqueadas", "Mensagens com qualquer uma dessas palavras não são lidas. "
                             "Se o nome da pessoa tiver uma delas, a voz fala “Alguém”. "
                             "Ex.: <b>[\"spam\", \"feio\"]</b>."),
-    ("usuarios_silenciados", "Usuários do TikTok, sem @, que a voz não lê e cujos comandos são ignorados."),
+    ("usuarios_silenciados", "Usuários, sem @ (os da Twitch como twitch:fulano), que a voz não lê e cujos comandos são ignorados."),
 ]))
 s.append(Spacer(1, 8))
 s.append(p("<b>Comandos</b>", rotulo))
 s.append(opcoes([
     ("prefixo", "O símbolo que marca um comando no começo da mensagem."),
-    ("moderadores", "Usuários do TikTok, sem o @, que podem usar os comandos de moderação. "
+    ("moderadores", "Usuários, sem o @ (os da Twitch como twitch:fulano), que podem usar os comandos de moderação. "
                     "Você, o dono da live, já pode sempre. Ex.: <b>[\"ana\", \"caio\"]</b>."),
     ("espera_comando", "Segundos que cada pessoa espera entre um comando e outro (anti-spam). "
                        "Não vale para você e os moderadores."),

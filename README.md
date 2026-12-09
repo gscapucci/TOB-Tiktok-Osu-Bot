@@ -1,6 +1,6 @@
 # Leitor de Chat — Manual
 
-Programa que lê o chat da sua live do TikTok em voz alta, responde a comandos
+Programa que lê o chat da sua live do TikTok e/ou da Twitch em voz alta, responde a comandos
 e se conecta ao osu! (via tosu) para falar sobre o mapa, o PP e o seu perfil.
 
 ---
@@ -38,6 +38,32 @@ não estiver aberto. Fechar o programa não fecha o tosu.
 >
 > O usuário do TikTok fica em `tiktok_usuario` no `config.json`, e também dá para trocar
 > na página de configurações (vale quando o programa abre de novo).
+
+### Twitch
+
+O programa também lê o chat da **Twitch**, sozinho ou junto com o TikTok (para quem faz live nas
+duas ao mesmo tempo). Na primeira vez, depois do usuário do TikTok, ele pergunta o seu canal da
+Twitch (o que vem depois de `twitch.tv/`); aperte **Enter** para pular o que você não usa. O
+canal fica em `twitch_canal` no `config.json` e também dá para trocar na página de configurações.
+Não precisa de conta, senha nem token: o programa só lê o chat.
+
+Tudo funciona igual nas duas: voz, comandos, sons, pedidos, presentes e planilha. Detalhes:
+
+- **Quem é da Twitch** aparece para o programa como `twitch:fulano`. O `fulano` do TikTok e o
+  `fulano` da Twitch são pessoas diferentes, para ninguém virar moderador criando uma conta com o
+  nome de um mod da outra plataforma. Nos comandos (`!mod`, `!apelido`, `!silenciar`...), o nome
+  vale para a plataforma de onde o comando veio; para a outra, escreva `twitch:fulano` ou
+  `tiktok:fulano`. Na lista `moderadores`, `usuarios_silenciados` e no `apelidos.txt`, os da
+  Twitch ficam com `twitch:` na frente.
+- **Você na Twitch** (o dono do canal) é dono do mesmo jeito que no TikTok. Os moderadores do
+  canal na Twitch **não** viram moderadores do programa sozinhos: use `!mod fulano` no chat da
+  Twitch.
+- **Presentes na Twitch:** `Bits` (cada vez que alguém manda bits), `Sub` (sub e resub) e
+  `Sub de presente` (alguém dá subs; o som toca uma vez e cada sub vale um pedido no "pedir só
+  com presente"). Escolha o som de cada um na parte **Presentes** da página, como os do TikTok.
+- **De onde veio:** com as duas ligadas, a janela mostra `[Twitch]` ou `[TikTok]` antes de cada
+  mensagem. Para a voz falar também ("Fulano, na Twitch, disse: oi"), ligue `ler_plataforma`
+  na página ou use `!plataforma` no chat.
 
 | Arquivo | Para que serve |
 |---|---|
@@ -209,10 +235,11 @@ vozes deles (`!voz cadu`, `!voz alex`).
 | `velocidade` | De `-10` (lento) a `10` (rápido) | `1` |
 | `volume` | De `0` a `100` | `100` |
 | `ler_nome` | `true` fala "Fulano disse:", `false` fala só a mensagem | `true` |
+| `ler_plataforma` | `true` fala de onde veio: "Fulano, na Twitch, disse:" (ou "Na Twitch:", sem o nome) | `false` |
 | `tamanho_maximo` | Quantos caracteres no máximo de cada mensagem | `200` |
 | `fila_maxima` | Quantas mensagens podem ficar esperando para serem lidas | `15` |
 | `palavras_bloqueadas` | Mensagens com essas palavras não são lidas. Ex.: `["spam", "feio"]` | `[]` |
-| `usuarios_silenciados` | Usuários do TikTok, sem @, que a voz não lê e cujos comandos são ignorados | `[]` |
+| `usuarios_silenciados` | Usuários, sem @, que a voz não lê e cujos comandos são ignorados (os da Twitch com `twitch:` na frente) | `[]` |
 
 **Durante a live:** `!mudo` / `!voltar`, `!voz`, `!velocidade`, `!volume`, `!nomes`,
 `!bloquear` / `!desbloquear`, `!silenciar` / `!liberar`, `!tamanho`, `!fila` (veja a [seção 5](#5-comandos-de-moderação)).
@@ -363,7 +390,7 @@ No modo de teste, `#presente Rose` (ou `Fulano: #presente Rose`) simula um prese
 ## 5. Comandos de moderação
 
 Só funcionam para **você** (o dono da live) e para quem estiver na lista
-`moderadores` (usuários do TikTok, sem @). Se outra pessoa tentar, é ignorado
+`moderadores` (usuários, sem @; os da Twitch com `twitch:` na frente, como `twitch:fulano`). Se outra pessoa tentar, é ignorado
 em silêncio. Para pôr alguém na lista, use `!mod usuario` no chat, a página de
 configurações ou o `config.json`:
 
@@ -386,6 +413,7 @@ live e valem até fechar o programa.
 | `!velocidade 5` | Muda a velocidade da voz (-10 a 10) | `velocidade` |
 | `!volume 70` | Muda o volume (0 a 100). `!volume +10` e `!volume -10` sobem e descem a partir do volume de agora | `volume` |
 | `!nomes` | Liga/desliga o "Fulano disse:" | `ler_nome` |
+| `!plataforma` | Liga/desliga a voz falar de onde veio a mensagem: "Fulano, na Twitch, disse:" | `ler_plataforma` |
 | `!bloquear palavra` | Bloqueia uma palavra (a voz não repete a palavra, só aparece na janela) | `palavras_bloqueadas` |
 | `!desbloquear palavra` | Desbloqueia uma palavra | `palavras_bloqueadas` |
 | `!silenciar Fulano` | A voz para de ler a pessoa, o que ela já mandou sai da fila e os comandos dela são ignorados. Aceita o nome que aparece no chat ou o usuário. A voz não repete quem foi, e o silêncio não vale para você e os mods. | `usuarios_silenciados` |
@@ -624,6 +652,7 @@ configurações. Os comandos de chat que mudam uma configuração gravam no
 |---|---|---|
 | Ler o chat | `!mudo` / `!voltar` | — |
 | Falar "Fulano disse:" | `!nomes` | `"ler_nome": true/false` |
+| Falar de onde veio (TikTok/Twitch) | `!plataforma` | `"ler_plataforma": true/false` |
 | Voz | `!voz nome` | `"voz": "..."` |
 | Velocidade da voz | `!velocidade N` | `"velocidade": N` |
 | Volume | `!volume N` | `"volume": N` |

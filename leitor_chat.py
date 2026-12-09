@@ -1,9 +1,14 @@
 """
-Leitor de chat da live do TikTok em voz alta (pt-BR).
+Leitor de chat da live do TikTok e da Twitch em voz alta (pt-BR).
 
 Uso:
     python leitor_chat.py seu_usuario
     (sem o @; fica guardado no config.json. Se a live não começou ou cair, ele espera e volta sozinho)
+
+Twitch: com "twitch_canal" no config.json (ou na página), lê também o chat da Twitch, junto com o TikTok ou
+    sozinho. Tudo funciona igual; para o programa, quem vem da Twitch é "twitch:fulano" (em moderadores,
+    silenciados e apelidos). Bits, subs e subs de presente contam como presentes. !plataforma (ou
+    LER_PLATAFORMA) liga/desliga a voz falar de onde veio a mensagem.
 
 Comandos do chat (as respostas são faladas):
     Todo mundo:  !comandos  !mensagens  !top  !sons
@@ -14,7 +19,7 @@ Comandos do chat (as respostas são faladas):
                          !desbloquear <palavra>  !silenciar <nome ou usuário>  !liberar <nome ou usuário>
                          !ligar <comando>  !desligar <comando>
                          !avisos <mapa ou recorde>  !espera <segundos>  !tamanho <letras>  !fila <mensagens>
-                         !esperasom <segundos>
+                         !esperasom <segundos>  !plataforma
     Só você:  !mod <usuário>  !desmod <usuário>
     (o que estes comandos mudam fica gravado no config.json)
 
@@ -65,6 +70,7 @@ from TikTokLive.events import CommentEvent, ConnectEvent, DisconnectEvent, GiftE
 # Estes são os valores padrão. Para mudar, use a página de configurações ou edite o
 # config.json ao lado do programa (ele é criado sozinho na primeira vez que o programa abre).
 TIKTOK_USUARIO = ""     # seu usuário do TikTok, sem @ (perguntado e guardado na primeira vez)
+TWITCH_CANAL = ""       # o seu canal da Twitch (o que vem depois de twitch.tv/). Com os dois, lê as duas lives juntas
 
 # Vozes disponíveis (as neurais precisam de internet e soam mais naturais):
 #   "pt-BR-FranciscaNeural"           feminina
@@ -110,6 +116,7 @@ VOZ_OPENAI = "nova"  # alloy, ash, coral, echo, fable, nova, onyx, sage ou shimm
 VELOCIDADE = 1          # -10 (lento) a 10 (rápido)
 VOLUME = 100            # 0 a 100
 LER_NOME = True         # falar "Fulano disse: ..." antes da mensagem
+LER_PLATAFORMA = False  # falar de onde veio: "Fulano, na Twitch, disse: ..." (serve para quem faz live nas duas)
 TAMANHO_MAXIMO = 200    # corta mensagens muito longas
 FILA_MAXIMA = 15        # se o chat estiver muito rápido, descarta as mais antigas
 PALAVRAS_BLOQUEADAS = []  # ex.: ["spam", "palavrão"]
@@ -176,8 +183,8 @@ PASTA_SONS = os.path.join(PASTA, "sons")  # onde ficam os arquivos dos SONS (a p
 
 # nome no config.json -> variável aqui do programa
 OPCOES = {nome.lower(): nome for nome in (
-    "TIKTOK_USUARIO", "VOZ", "SERVIDOR_VOZ", "CHAVE_AZURE", "REGIAO_AZURE", "CHAVE_GOOGLE", "VOZ_GOOGLE",
-    "CHAVE_ELEVENLABS", "VOZ_ELEVENLABS", "CHAVE_OPENAI", "VOZ_OPENAI", "VOZ_PIPER", "VOZ_KOKORO", "VELOCIDADE", "VOLUME", "LER_NOME", "TAMANHO_MAXIMO", "FILA_MAXIMA", "PALAVRAS_BLOQUEADAS",
+    "TIKTOK_USUARIO", "TWITCH_CANAL", "VOZ", "SERVIDOR_VOZ", "CHAVE_AZURE", "REGIAO_AZURE", "CHAVE_GOOGLE", "VOZ_GOOGLE",
+    "CHAVE_ELEVENLABS", "VOZ_ELEVENLABS", "CHAVE_OPENAI", "VOZ_OPENAI", "VOZ_PIPER", "VOZ_KOKORO", "VELOCIDADE", "VOLUME", "LER_NOME", "LER_PLATAFORMA", "TAMANHO_MAXIMO", "FILA_MAXIMA", "PALAVRAS_BLOQUEADAS",
     "USUARIOS_SILENCIADOS", "PREFIXO", "MODERADORES", "ESPERA_COMANDO", "ESPERA_SOM", "SONS", "PRESENTES", "PEDIDOS_MAXIMOS", "PEDIDOS_POR_PESSOA", "FILA_PEDIDOS", "PEDIR_COM_PRESENTE", "PRESENTE_GERAL_LIVES", "COMANDOS_DESATIVADOS", "ATALHOS",
     "TOSU_URL", "AVISAR_MAPA", "AVISAR_RECORDE", "OSU_USUARIO", "OSU_IRC_SENHA", "WEB_PORTA", "WEB_REDE_LOCAL", "ABRIR_PAGINA")}
 OPCOES_ANTIGAS = ("janela_pedidos", "atalho_proximo")  # opções de versões anteriores: ignoradas sem aviso
@@ -246,6 +253,8 @@ def aplicar_config(config: dict) -> list:
             continue
         if nome == "TIKTOK_USUARIO":
             valor = valor.strip().lstrip("@")
+        if nome == "TWITCH_CANAL":
+            valor = canal_da_twitch(valor)
         if nome == "SONS":
             valor, avisos_sons = conferir_sons(valor)
             avisos += avisos_sons
@@ -352,6 +361,41 @@ pessoas = {}  # unique_id -> {"nome", "entrou", "mensagens"}
 trava = threading.Lock()
 mudou = False
 
+# ---------------- TikTok e Twitch ----------------
+# Quem vem da Twitch é "twitch:fulano" para o programa (o ":" não existe em nome de usuário de nenhuma das duas):
+# o "joao" do TikTok e o "joao" da Twitch são pessoas diferentes, e ninguém vira mod criando uma conta com o
+# nome de um mod da outra. Os do TikTok continuam sem nada na frente (como sempre foram).
+TWITCH = "twitch:"
+plataformas = set()  # as lives que o programa está lendo agora: "tiktok" e/ou "twitch"
+NOME_PLATAFORMA = {"tiktok": "TikTok", "twitch": "Twitch"}
+NA_PLATAFORMA = {"tiktok": "no TikTok", "twitch": "na Twitch"}
+
+
+def canal_da_twitch(texto: str) -> str:
+    """ "https://www.twitch.tv/Fulano/" ou "@Fulano" -> "fulano"."""
+    texto = texto.strip().lower()
+    texto = re.sub(r"^(https?://)?(www\.|m\.)?twitch\.tv/", "", texto)
+    return texto.strip("/").lstrip("@#").strip()
+
+
+def plataforma_de(uid: str) -> str:
+    return "twitch" if uid.lower().startswith(TWITCH) else "tiktok"
+
+
+def usuario_sem_plataforma(uid: str) -> str:
+    return uid[len(TWITCH):] if plataforma_de(uid) == "twitch" else uid
+
+
+def uid_citado(texto: str, plataforma: str) -> str:
+    """O usuário que alguém citou num comando: "joao" é da mesma plataforma de quem mandou o comando;
+    "twitch:joao" e "tiktok:joao" escolhem a plataforma."""
+    alvo = texto.strip().lstrip("@").lower()
+    if alvo.startswith("tiktok:"):
+        return alvo[len("tiktok:"):].strip().lstrip("@")
+    if alvo.startswith(TWITCH):
+        return TWITCH + alvo[len(TWITCH):].strip().lstrip("@")
+    return TWITCH + alvo if plataforma == "twitch" else alvo
+
 
 def registrar(user, mensagem=False):
     global mudou
@@ -418,9 +462,10 @@ def salvar(arquivo):
         mudou = False
     with open(arquivo, "w", newline="", encoding="utf-8-sig") as f:
         w = csv.writer(f, delimiter=";")
-        w.writerow(["Usuário", "Nome", "Entrou às", "Mensagens"])
+        w.writerow(["Usuário", "Nome", "Plataforma", "Entrou às", "Mensagens"])
         for uid, p in linhas:
-            w.writerow([f"@{uid}", p["nome"], p["entrou"], p["mensagens"]])
+            w.writerow([f"@{usuario_sem_plataforma(uid)}", p["nome"], NOME_PLATAFORMA[plataforma_de(uid)],
+                        p["entrou"], p["mensagens"]])
 
 
 def salvador_automatico(arquivo):
@@ -1460,7 +1505,7 @@ ultimo_comando = {}     # unique_id -> horário do último comando (anti-spam)
 
 COMANDOS_PUBLICOS = ["np", "pp", "rank", "recorde", "pedir", "pedidos", "cancelar", "mensagens", "top", "sons"]
 # !copiar é só de mods: com ele, qualquer um trocaria o seu Ctrl+C por um texto malicioso sem você perceber
-COMANDOS_MOD = ["mudo", "voltar", "limpar", "apelido", "copiar", "velocidade", "volume", "voz", "nomes", "bloquear",
+COMANDOS_MOD = ["mudo", "voltar", "limpar", "apelido", "copiar", "velocidade", "volume", "voz", "nomes", "plataforma", "bloquear",
                 "desbloquear", "silenciar", "liberar", "ligar", "desligar", "avisos", "espera", "tamanho", "fila",
                 "esperasom", "proximo", "remover", "fecharpedidos", "abrirpedidos", "zerarpedidos", "limitepedidos", "porpessoa", "filapedidos",
                 "pedidopresente"]
@@ -1498,6 +1543,7 @@ DESCRICAO_COMANDO = {
            "vivienne, remy, seraphina, florian, giuseppe ou hyunsu. No Piper: faber, cadu ou jeff. No Kokoro: dora, "
            "alex ou santa. Sem nome, fala a lista.",
     "nomes": "Liga ou desliga o \"Fulano disse:\" antes das mensagens.",
+    "plataforma": "Liga ou desliga falar de onde veio a mensagem: \"Fulano, na Twitch, disse:\". Serve para quem faz live no TikTok e na Twitch juntas.",
     "bloquear": "Bloqueia uma palavra: mensagens com ela não são lidas em voz alta.",
     "desbloquear": "Desbloqueia uma palavra.",
     "silenciar": "A voz para de ler uma pessoa e os comandos dela são ignorados. Aceita o nome que aparece no chat ou o usuário. Não vale para você e os mods.",
@@ -1518,7 +1564,7 @@ DESCRICAO_COMANDO = {
     "porpessoa": "Muda quantos pedidos cada pessoa pode ter na fila ao mesmo tempo (0 = sem limite). Não vale para você e os mods.",
     "filapedidos": "Liga ou desliga a fila. Desligada, cada pedido vai direto para o seu chat do osu!; se não conseguir mandar, ele fica guardado na fila.",
     "pedidopresente": "Liga ou desliga o pedido por presente: ligado, cada presente que a pessoa manda vale um !pedir. Não vale para você e os mods.",
-    "mod": "Torna alguém moderador (usuário do TikTok, sem @).",
+    "mod": "Torna alguém moderador (o usuário, sem @). Vale para a plataforma de onde você mandou o comando; para a outra, escreva twitch:usuario ou tiktok:usuario.",
     "desmod": "Tira alguém dos moderadores.",
 }
 PROTEGIDOS = ("ligar", "desligar")  # se desligar estes pelo chat, não daria para religar pelo chat
@@ -1724,30 +1770,35 @@ def ajuda(lista, titulo: str) -> str:
     return f"{titulo}: {texto}. Use com exclamação, por exemplo: exclamação {nomes[0]}."
 
 
+donos = set()  # você no TikTok e/ou "twitch:seu_canal" (acertado em main)
+
+
 def eh_moderador(uid: str, dono: str) -> bool:
-    return uid == dono.lower() or uid in [m.lstrip("@").lower() for m in MODERADORES]
+    return uid == dono.lower() or uid in donos or uid in [m.strip().lstrip("@").lower() for m in MODERADORES]
 
 
 def silenciado(uid: str, dono: str) -> bool:
     return uid in lista_silenciados() and not eh_moderador(uid, dono)
 
 
-def achar_pessoa(texto: str) -> tuple:
+def achar_pessoa(texto: str, plataforma: str) -> tuple:
     """O usuário de quem o mod citou, pelo @ ou pelo nome que aparece no chat (o mod só vê o nome).
+    O usuário é procurado na plataforma de quem mandou o comando (ou na escrita: twitch:fulano); o nome, nas duas.
     Devolve (usuário em minúsculo ou "", visto nesta live ou nos apelidos, tem mais de uma pessoa com o nome)."""
+    usuario = uid_citado(texto, plataforma)
     alvo = texto.strip().lstrip("@").lower()
     apelidos = carregar_apelidos()
     with trava:
         vistos = {uid.lower(): p["nome"] for uid, p in pessoas.items()}
-    if alvo in vistos or alvo in apelidos:
-        return alvo, True, False
+    if usuario in vistos or usuario in apelidos:
+        return usuario, True, False
     achados = {uid for uid, nome in vistos.items() if nome.lower() == alvo}
     achados |= {uid for uid, apelido in apelidos.items() if apelido.lower() == alvo}
     if len(achados) > 1:
         return "", False, True
     if achados:
         return achados.pop(), True, False
-    return ("" if " " in alvo else alvo), False, False
+    return ("" if " " in alvo else usuario), False, False
 
 
 trava_proximo = threading.Lock()  # o !proximo do chat e o atalho de teclado ao mesmo tempo
@@ -1781,7 +1832,7 @@ OUTROS_NOMES_TECLA = {"space": "espaco", "espaço": "espaco", "up": "cima", "dow
                       "right": "direita"}
 WM_HOTKEY, WM_TROCAR_ATALHO = 0x0312, 0x8001  # 0x8001 = WM_APP + 1: aviso nosso para trocar as teclas
 id_thread_atalho = None
-DONO = ""  # o seu usuário do TikTok: os atalhos mandam os comandos como se fosse você no chat
+DONO = ""  # você no TikTok (ou "twitch:seu_canal"): os atalhos mandam os comandos como se fosse você no chat
 
 
 def nome_do_atalho(texto: str):
@@ -1853,9 +1904,12 @@ def usar_atalho(tecla: str, comando: str):
     if desativado(cmd):
         print(f"  ({PREFIXO}{cmd} está desligado: ligue de novo para o atalho funcionar)")
         return
-    apelido = carregar_apelidos().get(DONO.lower(), DONO)
-    if not tratar_comando(SimpleNamespace(unique_id=DONO, nick_name=DONO), nome_para_falar(apelido),
-                          PREFIXO + comando, DONO):
+    nome = usuario_sem_plataforma(DONO)
+    apelido = carregar_apelidos().get(DONO.lower(), nome)
+    with trava_chat:
+        era_comando = tratar_comando(SimpleNamespace(unique_id=DONO, nick_name=nome), nome_para_falar(apelido),
+                                     PREFIXO + comando, DONO)
+    if not era_comando:
         if cmd in SONS:
             print(f"*** O atalho {tecla} toca o som {PREFIXO}{cmd}, mas o arquivo dele não está na pasta sons.")
         else:
@@ -1930,6 +1984,7 @@ def tratar_comando(user, nome: str, texto: str, dono: str) -> bool:
     cmd = partes[0].lower()
     arg = partes[1].strip() if len(partes) > 1 else ""
     uid = (user.unique_id or "").lower()
+    plataforma = plataforma_de(uid)
     if cmd in ("fechar", "abrir", "zerar", "limite") and arg.lower() == "pedidos" or \
             cmd == "limite" and arg.lower().startswith("pedidos "):
         cmd, arg = cmd + "pedidos", arg[len("pedidos"):].strip()  # aceita "!fechar pedidos" com espaço
@@ -1941,19 +1996,19 @@ def tratar_comando(user, nome: str, texto: str, dono: str) -> bool:
 
     # --- só você (o dono da live) ---
     if eh_dono and cmd in ("mod", "desmod"):
-        alvo = arg.lstrip("@").lower()
-        if not alvo or " " in alvo:
-            falar(f"Use: exclamação {cmd} e o usuário do TikTok, sem arroba.")
+        alvo = uid_citado(arg, plataforma) if arg.strip() else ""
+        if not usuario_sem_plataforma(alvo) or " " in alvo:
+            falar(f"Use: exclamação {cmd} e o usuário, sem arroba.")
             return True
         mods = [m for m in MODERADORES if m.lstrip("@").lower() != alvo]
         if cmd == "mod":
             mudar_config({"moderadores": mods + [alvo]})
-            falar(f"{alvo} agora é moderador.")
+            falar(f"{usuario_sem_plataforma(alvo)} agora é moderador.")
         elif len(mods) == len(MODERADORES):
-            falar(f"{alvo} não estava na lista de moderadores.")
+            falar(f"{usuario_sem_plataforma(alvo)} não estava na lista de moderadores.")
         else:
             mudar_config({"moderadores": mods})
-            falar(f"{alvo} não é mais moderador.")
+            falar(f"{usuario_sem_plataforma(alvo)} não é mais moderador.")
         return True
 
     # --- moderação (só você e os MODERADORES) ---
@@ -1975,14 +2030,14 @@ def tratar_comando(user, nome: str, texto: str, dono: str) -> bool:
             partes = arg.split(maxsplit=1)
             apelido = limpar(partes[1])[:30] if len(partes) > 1 else ""
             if not apelido:
-                falar("Use: exclamação apelido, o usuário do TikTok sem arroba e o apelido.")
+                falar("Use: exclamação apelido, o usuário sem arroba e o apelido.")
                 return True
-            alvo = partes[0].lstrip("@").lower()
+            alvo = uid_citado(partes[0], plataforma)
             if tem_palavra_bloqueada(apelido):
                 falar("Esse apelido não pode.")
                 return True
             salvar_apelido(alvo, apelido)
-            falar(f"Beleza, agora vou chamar {alvo} de {apelido}.")
+            falar(f"Beleza, agora vou chamar {usuario_sem_plataforma(alvo)} de {apelido}.")
             return True
         if cmd == "copiar":
             if not arg:
@@ -1999,9 +2054,9 @@ def tratar_comando(user, nome: str, texto: str, dono: str) -> bool:
             if not arg:
                 falar(f"Use: exclamação {cmd} e o nome ou o usuário da pessoa.")
                 return True
-            alvo, visto, repetido = achar_pessoa(arg)
+            alvo, visto, repetido = achar_pessoa(arg, plataforma)
             if repetido:
-                falar("Tem mais de uma pessoa com esse nome. Use o usuário do TikTok, sem arroba.")
+                falar("Tem mais de uma pessoa com esse nome. Use o usuário, sem arroba.")
                 return True
             # a voz nunca repete quem é: o nome da pessoa pode ser justamente o problema
             outros = [u for u in USUARIOS_SILENCIADOS if u.strip().lstrip("@").lower() != alvo]
@@ -2014,7 +2069,7 @@ def tratar_comando(user, nome: str, texto: str, dono: str) -> bool:
                 falar("Pessoa liberada.")
                 return True
             if not alvo:
-                falar("Não achei essa pessoa nesta live. Use o usuário do TikTok, sem arroba.")
+                falar("Não achei essa pessoa nesta live. Use o usuário, sem arroba.")
             elif eh_moderador(alvo, dono):
                 falar("Você e os moderadores não podem ser silenciados.")
             else:
@@ -2067,6 +2122,11 @@ def tratar_comando(user, nome: str, texto: str, dono: str) -> bool:
         if cmd == "nomes":
             mudar_config({"ler_nome": not LER_NOME})
             falar("Vou ler os nomes." if LER_NOME else "Não vou mais ler os nomes.")
+            return True
+        if cmd == "plataforma":
+            mudar_config({"ler_plataforma": not LER_PLATAFORMA})
+            falar("Vou falar se a mensagem veio do TikTok ou da Twitch." if LER_PLATAFORMA else
+                  "Não vou mais falar de onde veio a mensagem.")
             return True
         if cmd in ("bloquear", "desbloquear"):
             palavra = arg.lower()
@@ -2743,6 +2803,8 @@ button.principal { background: var(--destaque); border-color: var(--destaque); c
     <h2>Live</h2>
     <label for="tiktok_usuario">Seu usuário do TikTok<small>Sem o @. Se o programa estiver pedindo o usuário, entra na hora; senão, vale quando ele abre de novo.</small></label>
     <input type="text" id="tiktok_usuario" autocomplete="off" spellcheck="false">
+    <label for="twitch_canal">Seu canal da Twitch<small>O que vem depois de twitch.tv/ (pode colar o link). Com o TikTok e a Twitch preenchidos, o programa lê as duas lives juntas; deixe vazio o que você não usa. Vale quando o programa abre de novo.</small></label>
+    <input type="text" id="twitch_canal" autocomplete="off" spellcheck="false">
   </section>
 
   <section>
@@ -2865,13 +2927,14 @@ button.principal { background: var(--destaque); border-color: var(--destaque); c
   <section>
     <h2>Leitura do chat</h2>
     <label class="check"><input type="checkbox" id="ler_nome"><span>Falar o nome antes da mensagem<small>Ligado: "Fulano disse: mensagem". Desligado: só a mensagem. No chat: !nomes.</small></span></label>
+    <label class="check"><input type="checkbox" id="ler_plataforma"><span>Falar de onde veio a mensagem<small>Para quem faz live no TikTok e na Twitch juntas. Ligado: "Fulano, na Twitch, disse: mensagem" (sem o nome: "Na Twitch: mensagem"). No chat: !plataforma.</small></span></label>
     <label for="tamanho_maximo">Tamanho máximo da mensagem<small>Quantas letras de cada mensagem são lidas; o resto é cortado. No chat: !tamanho 150.</small></label>
     <input type="number" id="tamanho_maximo" min="1">
     <label for="fila_maxima">Tamanho da fila de fala<small>Quantas mensagens podem esperar a voz. Se o chat passar disso, as mais antigas são puladas para a voz não ficar atrasada. No chat: !fila 10.</small></label>
     <input type="number" id="fila_maxima" min="1">
     <label for="palavras_bloqueadas">Palavras bloqueadas<small>Uma por linha. Mensagens com elas não são lidas em voz alta, e pedidos com elas são recusados. No chat: !bloquear palavra.</small></label>
     <textarea id="palavras_bloqueadas"></textarea>
-    <label for="usuarios_silenciados">Pessoas silenciadas<small>Usuários do TikTok, sem @, um por linha. A voz não lê essas pessoas e os comandos delas são ignorados. Não vale para você e os mods. No chat: !silenciar nome e !liberar nome.</small></label>
+    <label for="usuarios_silenciados">Pessoas silenciadas<small>Usuários, sem @, um por linha (os da Twitch com twitch: na frente, como twitch:fulano). A voz não lê essas pessoas e os comandos delas são ignorados. Não vale para você e os mods. No chat: !silenciar nome e !liberar nome.</small></label>
     <textarea id="usuarios_silenciados"></textarea>
   </section>
 
@@ -2879,7 +2942,7 @@ button.principal { background: var(--destaque); border-color: var(--destaque); c
     <h2>Comandos</h2>
     <label for="prefixo">Prefixo<small>O símbolo que marca um comando no começo da mensagem (o "!" de !pedir). Só muda por aqui ou pelo config.json.</small></label>
     <input type="text" id="prefixo" maxlength="5">
-    <label for="moderadores">Moderadores<small>Usuários do TikTok, sem @, um por linha. Podem usar os comandos de moderação e não têm a espera entre comandos. No chat (só você): !mod usuario.</small></label>
+    <label for="moderadores">Moderadores<small>Usuários, sem @, um por linha (os da Twitch com twitch: na frente, como twitch:fulano). Podem usar os comandos de moderação e não têm a espera entre comandos. No chat (só você): !mod usuario.</small></label>
     <textarea id="moderadores"></textarea>
     <label for="espera_comando">Espera entre comandos (segundos)<small>Anti-spam: quanto cada pessoa espera entre um comando e outro. Comandos a mais são ignorados. Não vale para você e os mods. No chat: !espera 10.</small></label>
     <input type="number" id="espera_comando" min="0">
@@ -2912,7 +2975,10 @@ button.principal { background: var(--destaque); border-color: var(--destaque); c
     <p class="sub" style="margin:4px 0 0">Quando alguém manda um destes presentes na live, toca o som escolhido (um dos
       sons acima). Numa sequência de presentes (combo), o som toca uma vez, no começo. O som do presente não espera o
       tempo entre sons e toca mesmo com a caixinha do som desmarcada (ela vale só para o comando do chat). No mudo, e
-      para as pessoas silenciadas, não toca. Fica no config.json, em "presentes".</p>
+      para as pessoas silenciadas, não toca. Fica no config.json, em "presentes".<br>
+      Na Twitch, os presentes são: <b>Bits</b> (cada vez que alguém manda bits), <b>Sub</b> (sub e resub) e
+      <b>Sub de presente</b> (alguém dá subs: o som toca uma vez, e cada sub vale um pedido no "pedir só com
+      presente").</p>
     <div id="lista_presentes"></div>
     <label for="presente_nome">Novo presente<small>O nome do presente como aparece na janela do programa quando alguém
       manda (ex.: Rose, GG, Finger Heart; maiúsculas e espaços tanto faz). Os que já chegaram nesta live aparecem como
@@ -3344,16 +3410,24 @@ def processar_comentario(user, comentario: str, dono: str):
     nome = carregar_apelidos().get(uid, nome)
     msg = limpar(comentario)
     registrar(user, mensagem=True)
+    plataforma = plataforma_de(uid)
+    # com as duas lives ligadas, a janela sempre mostra de onde veio
+    origem = f"[{NOME_PLATAFORMA[plataforma]}] " if len(plataformas) > 1 else ""
     if silenciado(uid, dono):
-        print(f"{nome} (silenciado): {comentario}")
+        print(f"{origem}{nome} (silenciado): {comentario}")
         return
-    print(f"{nome}: {comentario}")
+    print(f"{origem}{nome}: {comentario}")
     nome = nome_para_falar(nome)
     if tratar_comando(user, nome, comentario.strip(), dono):
         return
     if pausado or not msg or tem_palavra_bloqueada(msg):
         return
-    falar_chat(uid, f"{nome} disse: {msg}" if LER_NOME else msg)
+    if LER_PLATAFORMA:
+        onde = NA_PLATAFORMA[plataforma]
+        texto = f"{nome}, {onde}, disse: {msg}" if LER_NOME else f"{onde[0].upper()}{onde[1:]}: {msg}"
+    else:
+        texto = f"{nome} disse: {msg}" if LER_NOME else msg
+    falar_chat(uid, texto)
 
 
 lidos = set()  # ids das mensagens já lidas: se a conexão cai e volta, o TikTok pode mandar de novo
@@ -3385,6 +3459,8 @@ def modo_teste():
           "  oi                -> mensagem sua (você é o dono: pode usar os comandos de moderação)\n"
           "  Fulano: oi        -> mensagem de outra pessoa, chamada Fulano\n"
           "  #presente Rose    -> alguém manda o presente Rose (Fulano: #presente Rose também vale)\n"
+          "  twitch Fulano: oi -> mensagem de Fulano na Twitch (twitch oi = você na Twitch;\n"
+          "                       twitch Fulano: #presente Sub, ou Bits, ou Sub de presente)\n"
           "  sair (ou Ctrl+C)  -> fecha\n"
           "Atenção: apelidos e pedidos ficam gravados de verdade (apelidos.txt e pedidos.txt).\n")
     falar("Modo de teste ligado.")
@@ -3397,13 +3473,208 @@ def modo_teste():
             break
         if not linha:
             continue
+        da_twitch = linha.lower().startswith("twitch ")
+        if da_twitch:
+            linha = linha[7:].strip()
         m = re.match(r"(\w+):\s+(.+)", linha)  # "Fulano: oi" (links como https://... não entram aqui)
         nome, texto = (m.group(1), m.group(2)) if m else ("Você", linha)
         uid = nome.lower() if m else dono
+        dono_aqui = TWITCH + dono if da_twitch else dono
+        if da_twitch:
+            uid = TWITCH + uid
         if texto.lower().startswith("#presente "):
-            receber_presente(SimpleNamespace(unique_id=uid, nick_name=nome), texto[10:].strip(), None, False, 1, dono)
+            receber_presente(SimpleNamespace(unique_id=uid, nick_name=nome), texto[10:].strip(), None, False, 1,
+                             dono_aqui)
             continue
-        processar_comentario(SimpleNamespace(unique_id=uid, nick_name=nome), texto, dono)
+        processar_comentario(SimpleNamespace(unique_id=uid, nick_name=nome), texto, dono_aqui)
+
+
+# ---------------- Twitch ----------------
+# O chat da Twitch é um IRC. Entrando como "justinfan" + número (o visitante anônimo da Twitch), dá para ler o
+# chat, os bits e os subs sem conta, senha nem token: o programa só lê, as respostas são faladas.
+TWITCH_IRC = ("irc.chat.twitch.tv", 6697)
+ESPERA_SALA_TWITCH = 15  # segundos esperando a Twitch confirmar a entrada no canal antes de avisar
+SILENCIO_TWITCH = 400    # a Twitch manda PING a cada ~5 minutos: sem nada por mais que isso, a conexão caiu
+# o que conta como presente na Twitch (o nome é o que vai em "presentes" no config.json para tocar um som)
+PRESENTE_BITS, PRESENTE_SUB, PRESENTE_SUB_DE_PRESENTE = "Bits", "Sub", "Sub de presente"
+trava_chat = threading.RLock()  # TikTok, Twitch e os atalhos chegam cada um na sua thread: um de cada vez
+
+
+class TwitchReconectar(Exception):
+    """A Twitch pediu para reconectar (manutenção do servidor dela): volta na hora, sem aviso."""
+
+
+def ler_linha_irc(linha: str) -> tuple:
+    """ "@a=1;b=2 :fulano!fulano@fulano.tmi.twitch.tv PRIVMSG #canal :oi" ->
+    ({"a": "1", "b": "2"}, "fulano", "PRIVMSG", ["#canal"], "oi")."""
+    tags = {}
+    if linha.startswith("@"):
+        bruto, _, linha = linha[1:].partition(" ")
+        for par in bruto.split(";"):
+            chave, _, valor = par.partition("=")
+            valor = re.sub(r"\\(.)", lambda m: {"s": " ", ":": ";", "\\": "\\", "r": "\r", "n": "\n"}.get(
+                m.group(1), m.group(1)), valor)
+            tags[chave] = valor
+    origem = ""
+    if linha.startswith(":"):
+        origem, _, linha = linha[1:].partition(" ")
+        origem = origem.split("!", 1)[0]
+    linha, _, final = linha.partition(" :")
+    partes = linha.split()
+    return tags, origem, (partes[0].upper() if partes else ""), partes[1:], final
+
+
+def pessoa_da_twitch(tags: dict, login: str):
+    from types import SimpleNamespace
+    login = (tags.get("login") or login or "").lower()
+    return SimpleNamespace(unique_id=TWITCH + login if login else "", nick_name=tags.get("display-name") or login)
+
+
+def avisar_geral(foram: int):
+    if foram:
+        falar(f"{foram} {'pedido' if foram == 1 else 'pedidos'} de presente que ninguém usou "
+              f"{'foi' if foram == 1 else 'foram'} para o geral. Qualquer um pode usar com exclamação pedir.")
+
+
+def mensagem_da_twitch(tags: dict, login: str, texto: str, dono: str):
+    """Uma mensagem do chat da Twitch (PRIVMSG). Com bits, é também um presente."""
+    msg_id = tags.get("id")
+    if msg_id:
+        if msg_id in lidos:
+            return
+        lidos.add(msg_id)
+    if texto.startswith("\x01ACTION ") and texto.endswith("\x01"):  # o /me
+        texto = texto[8:-1]
+    user = pessoa_da_twitch(tags, login)
+    if not user.unique_id:
+        return
+    if tags.get("bits"):
+        receber_presente(user, PRESENTE_BITS, None, False, 1, dono)
+        # "Cheer100 boa live" -> "boa live": os emotes de bits não são para ler
+        texto = " ".join(p for p in texto.split() if not re.fullmatch(r"[A-Za-z]+\d+", p))
+    if texto.strip():
+        processar_comentario(user, texto, dono)
+
+
+def aviso_da_twitch(tags: dict, texto: str, dono: str):
+    """Sub, resub e sub de presente (USERNOTICE): viram presentes, como os do TikTok."""
+    msg_id = tags.get("id")
+    if msg_id:
+        if msg_id in lidos:
+            return
+        lidos.add(msg_id)
+    tipo = tags.get("msg-id", "")
+    user = pessoa_da_twitch(tags, "")
+    if not user.unique_id:
+        return
+    if tipo in ("sub", "resub"):
+        receber_presente(user, PRESENTE_SUB, None, False, 1, dono)
+    elif tipo == "submysterygift":  # "Fulano deu 5 subs": depois a Twitch manda um subgift para cada um
+        try:
+            quantos = max(1, int(tags.get("msg-param-mass-gift-count") or 1))
+        except ValueError:
+            quantos = 1
+        receber_presente(user, PRESENTE_SUB_DE_PRESENTE, None, False, quantos, dono)
+    elif tipo == "subgift" and not tags.get("msg-param-community-gift-id"):  # os de um pacote já contaram
+        receber_presente(user, PRESENTE_SUB_DE_PRESENTE, None, False, 1, dono)
+    else:
+        return
+    if texto.strip():  # a mensagem que a pessoa escreveu junto com o resub
+        processar_comentario(user, texto, dono)
+
+
+def conversar_com_twitch(canal: str, dono: str, ao_entrar):
+    """Uma conexão com o chat da Twitch, até ela cair. ao_entrar() é chamada quando a Twitch confirma o canal."""
+    import random
+    import socket
+    import ssl
+    bruto = socket.create_connection(TWITCH_IRC, timeout=ESPERA_SALA_TWITCH)
+    s = ssl.create_default_context().wrap_socket(bruto, server_hostname=TWITCH_IRC[0])
+    try:
+        def enviar(linha):
+            s.sendall((linha + "\r\n").encode("utf-8"))
+        enviar("CAP REQ :twitch.tv/tags twitch.tv/commands")
+        enviar(f"NICK justinfan{random.randint(10000, 99999)}")
+        enviar(f"JOIN #{canal}")
+        entrou, avisou, resto = False, False, b""
+        while True:
+            try:
+                dados = s.recv(4096)
+            except socket.timeout:
+                if entrou or avisou:
+                    raise ConnectionError("a Twitch parou de responder")
+                print(f"*** A Twitch não confirmou o canal twitch.tv/{canal}. Se o nome estiver errado, troque na "
+                      f"página de configurações\n    ou em \"twitch_canal\" no config.json e abra o programa de novo.")
+                avisou = True  # avisa uma vez só e continua esperando
+                s.settimeout(SILENCIO_TWITCH)
+                continue
+            if not dados:
+                raise ConnectionError("a Twitch fechou a conexão")
+            resto += dados
+            *linhas, resto = resto.split(b"\r\n")
+            for linha in linhas:
+                tags, origem, comando, params, texto = ler_linha_irc(linha.decode("utf-8", "replace"))
+                if comando == "PING":
+                    enviar("PONG :" + (texto or "tmi.twitch.tv"))
+                elif comando == "RECONNECT":
+                    raise TwitchReconectar()
+                elif comando == "ROOMSTATE" and not entrou:  # ela manda de novo quando o canal muda o modo do chat
+                    entrou = True
+                    s.settimeout(SILENCIO_TWITCH)
+                    ao_entrar()
+                elif comando == "NOTICE" and texto:
+                    print(f"[Twitch: {texto}]")
+                elif comando == "PRIVMSG":
+                    with trava_chat:
+                        mensagem_da_twitch(tags, origem, texto, dono)
+                elif comando == "USERNOTICE":
+                    with trava_chat:
+                        aviso_da_twitch(tags, texto, dono)
+    finally:
+        try:
+            s.close()
+        except OSError:
+            pass
+
+
+def ficar_na_twitch(canal: str):
+    """Thread que fica no chat da Twitch: se a conexão cair, volta sozinha (esperando cada vez mais, até 60s)."""
+    dono = TWITCH + canal
+    erros, ja_conectou, nesta, ultimo_aviso = 0, False, False, ""
+
+    def ao_entrar():
+        nonlocal ja_conectou, nesta, erros
+        erros, nesta = 0, True
+        if ja_conectou:
+            print(f"Voltei para o chat de twitch.tv/{canal}!\n")
+            falar("Voltei a ler o chat da Twitch.")
+        else:
+            print(f"Conectado ao chat de twitch.tv/{canal}! Lendo o chat...\n")
+            falar("Conectado ao chat da Twitch.")
+            if "tiktok" not in plataformas:
+                # sem o TikTok, não tem como saber quando começa uma live nova: cada dia conta como uma
+                with trava_chat:
+                    avisar_geral(comecou_live(f"twitch-{datetime.now():%Y-%m-%d}"))
+        ja_conectou = True
+
+    while True:
+        nesta = False
+        try:
+            conversar_com_twitch(canal, dono, ao_entrar)
+        except TwitchReconectar:
+            print("[a Twitch pediu para reconectar]")
+            continue
+        except Exception as e:
+            if nesta:
+                aviso = "Caiu a conexão com o chat da Twitch. Tentando voltar..."
+                falar("Caiu a conexão com a Twitch. Tentando voltar.")
+            else:
+                aviso = f"Não consegui conectar ao chat da Twitch ({type(e).__name__}: {e}). Tentando de novo..."
+            if aviso != ultimo_aviso:
+                print(aviso)
+            ultimo_aviso = aviso
+        time.sleep(ESPERA_RECONEXAO[min(erros, len(ESPERA_RECONEXAO) - 1)])
+        erros += 1
 
 
 ESPERA_LIVE_OFFLINE = 30   # segundos entre uma tentativa e outra enquanto a live não começa
@@ -3431,34 +3702,56 @@ def tecla_em(segundos: int, texto: str) -> str:
     return tecla
 
 
-def escolher_usuario() -> str:
-    """Usuário do TikTok: o da linha de comando, senão o guardado no config.json, senão pergunta (e guarda)."""
+def descrever_lives(tiktok: str, twitch: str) -> str:
+    """ "a live de @fulano e o chat de twitch.tv/fulano" """
+    partes = ([f"a live de @{tiktok}"] if tiktok else []) + ([f"o chat de twitch.tv/{twitch}"] if twitch else [])
+    return " e ".join(partes)
+
+
+def eh_teste(usuario: str) -> bool:
+    return usuario.lower() in ("teste", "--teste")
+
+
+def escolher_usuario() -> tuple:
+    """(usuário do TikTok, canal da Twitch), um dos dois pode ficar vazio. O TikTok vem da linha de comando,
+    senão do config.json; o resto, do config.json. Sem nenhum dos dois, pergunta (e guarda).
+    ("teste", "") é o modo de teste."""
     if len(sys.argv) > 1:
-        return sys.argv[1].strip().lstrip("@")
-    if TIKTOK_USUARIO:
-        tecla = tecla_em(5, f"Entrando na live de @{TIKTOK_USUARIO} em {{}}s... "
+        usuario = sys.argv[1].strip().lstrip("@")
+        return (usuario, "") if eh_teste(usuario) else (usuario, TWITCH_CANAL)
+    if TIKTOK_USUARIO or TWITCH_CANAL:
+        tecla = tecla_em(5, f"Entrando n{descrever_lives(TIKTOK_USUARIO, TWITCH_CANAL)[1:]} em {{}}s... "
                             f"(T = testar sem live, U = trocar de usuário)")
         if tecla == "t":
-            return "teste"
+            return "teste", ""
         if tecla != "u":
-            return TIKTOK_USUARIO
+            return TIKTOK_USUARIO, TWITCH_CANAL
     # a página abre já aqui, para dar para digitar o usuário nela também
-    anterior = TIKTOK_USUARIO
     iniciar_pagina()
-    usuario = ""
-    while not usuario:
-        usuario = ler_usuario(anterior)
-    if usuario.lower() not in ("teste", "--teste") and usuario != TIKTOK_USUARIO:
-        mudar_config({"tiktok_usuario": usuario})
-    if usuario.lower() not in ("teste", "--teste"):
-        print("Guardei o usuário: da próxima vez o programa já entra direto.\n")
-    return usuario
+    while True:
+        anterior_tiktok, anterior_twitch = TIKTOK_USUARIO, TWITCH_CANAL
+        tiktok = ler_usuario("Seu usuário do TikTok (sem @; Enter = sem TikTok", "TIKTOK_USUARIO")
+        if eh_teste(tiktok):
+            return "teste", ""
+        if (TIKTOK_USUARIO, TWITCH_CANAL) != (anterior_tiktok, anterior_twitch):  # salvo na página: vale o dela
+            tiktok, twitch = TIKTOK_USUARIO, TWITCH_CANAL
+        else:
+            twitch = canal_da_twitch(ler_usuario("Seu canal da Twitch (o que vem depois de twitch.tv/; "
+                                                 "Enter = sem Twitch", "TWITCH_CANAL"))
+        if tiktok or twitch:
+            break
+        print("Preencha pelo menos um dos dois: o usuário do TikTok ou o canal da Twitch.\n")
+    if (tiktok, twitch) != (TIKTOK_USUARIO, TWITCH_CANAL):
+        mudar_config({"tiktok_usuario": tiktok, "twitch_canal": twitch})
+    print("Guardei: da próxima vez o programa já entra direto.\n")
+    return tiktok, twitch
 
 
-def ler_usuario(anterior: str) -> str:
-    """Pergunta o usuário aqui e, ao mesmo tempo, fica de olho na página de configurações:
-    o que for preenchido primeiro vale. Fora de uma janela do Windows, só pergunta aqui."""
-    pergunta = "Seu usuário do TikTok (sem @"
+def ler_usuario(pergunta: str, opcao: str) -> str:
+    """Pergunta aqui e, ao mesmo tempo, fica de olho na página de configurações: o que for preenchido primeiro
+    vale. Se a página mudar o TikTok ou a Twitch, devolve a opção pedida (TIKTOK_USUARIO ou TWITCH_CANAL) como
+    ficou nela. Fora de uma janela do Windows, só pergunta aqui."""
+    anteriores = (TIKTOK_USUARIO, TWITCH_CANAL)
     pergunta += ", aqui ou na página de configurações): " if pagina_iniciada else "): "
     try:
         import msvcrt
@@ -3469,10 +3762,11 @@ def ler_usuario(anterior: str) -> str:
     print(pergunta, end="", flush=True)
     digitado = ""
     while True:
-        if TIKTOK_USUARIO and TIKTOK_USUARIO != anterior:  # salvo pela página
-            print(f"\r{pergunta}{TIKTOK_USUARIO}{' ' * max(0, len(digitado) - len(TIKTOK_USUARIO))}")
+        if (TIKTOK_USUARIO, TWITCH_CANAL) != anteriores:  # salvo pela página
+            valor = globals()[opcao]
+            print(f"\r{pergunta}{valor}{' ' * max(0, len(digitado) - len(valor))}")
             print("(preenchido na página de configurações)")
-            return TIKTOK_USUARIO
+            return valor
         if not msvcrt.kbhit():
             time.sleep(0.05)
             continue
@@ -3546,7 +3840,7 @@ def main():
     os.makedirs(PASTA_SONS, exist_ok=True)  # para a pessoa achar onde pôr os sons
     # antes de abrir o navegador e o tosu: as janelas deles roubam o foco e o T/U (ou o usuário
     # digitado na primeira vez) iria para elas em vez desta janela
-    usuario = escolher_usuario()
+    usuario, twitch = escolher_usuario()
     iniciar_pagina()
     abrir_tosu()
     acertar_inicio()
@@ -3554,8 +3848,15 @@ def main():
     carregar_creditos()
     salvar_pedidos()  # a fila começa vazia: o pedidos.txt não pode continuar mostrando a da live anterior
     adiantar_voz_local()
-    teste = usuario.lower() in ("teste", "--teste")
-    iniciar_atalho(DONO_TESTE if teste else usuario)
+    teste = eh_teste(usuario)
+    if teste:
+        donos.update({DONO_TESTE, TWITCH + DONO_TESTE})
+        plataformas.update({"tiktok", "twitch"})
+    else:
+        donos.update(([usuario.lower()] if usuario else []) + ([TWITCH + twitch] if twitch else []))
+        plataformas.update((["tiktok"] if usuario else []) + (["twitch"] if twitch else []))
+    # os atalhos mandam os comandos como você no TikTok (ou na Twitch, se só ela estiver ligada)
+    iniciar_atalho(DONO_TESTE if teste else usuario or TWITCH + twitch)
     if teste:
         threading.Thread(target=narrador, daemon=True).start()
         threading.Thread(target=vigia_osu, daemon=True).start()
@@ -3568,49 +3869,19 @@ def main():
     threading.Thread(target=narrador, daemon=True).start()
     threading.Thread(target=salvador_automatico, args=(arquivo,), daemon=True).start()
     threading.Thread(target=vigia_osu, daemon=True).start()
-    client = TikTokLiveClient(unique_id=f"@{usuario}")
-    ja_conectou = False
-
-    @client.on(JoinEvent)
-    async def ao_entrar(event: JoinEvent):
-        registrar(event.user)
-
-    @client.on(ConnectEvent)
-    async def ao_conectar(event: ConnectEvent):
-        nonlocal ja_conectou
-        if ja_conectou:
-            print(f"Voltei para a live de @{usuario}! Lendo o chat...\n")
-            falar("Voltei a ler o chat da live.")
-        else:
-            print(f"Conectado à live de @{usuario}! Lendo o chat...\n")
-            falar("Conectado ao chat da live.")
-        ja_conectou = True
-        foram = comecou_live(event.room_id)
-        if foram:
-            falar(f"{foram} {'pedido' if foram == 1 else 'pedidos'} de presente que ninguém usou "
-                  f"{'foi' if foram == 1 else 'foram'} para o geral. Qualquer um pode usar com exclamação pedir.")
-
-    @client.on(DisconnectEvent)
-    async def ao_desconectar(event: DisconnectEvent):
-        print("Caiu a conexão com a live (ou a live acabou). Tentando voltar...")
-        falar("Caiu a conexão com a live. Tentando voltar.")
-
-    @client.on(CommentEvent)
-    async def ao_comentar(event: CommentEvent):
-        if comentario_repetido_ou_antigo(event):
-            return
-        processar_comentario(event.user, event.comment or "", usuario)
-
-    @client.on(GiftEvent)
-    async def ao_ganhar_presente(event: GiftEvent):
-        if event.gift is None or event.user is None or comentario_repetido_ou_antigo(event):
-            return
-        receber_presente(event.user, event.gift.name or f"presente {event.gift.id}", event.gift.id,
-                         event.streaking, event.repeat_count or 1, usuario)
-
-    print(f"Conectando a @{usuario}... (Ctrl+C para sair)")
+    if twitch:
+        presentes_vistos.extend([PRESENTE_BITS, PRESENTE_SUB, PRESENTE_SUB_DE_PRESENTE])  # a página já sugere
+        threading.Thread(target=ficar_na_twitch, args=(twitch,), daemon=True).start()
     try:
-        ficar_na_live(client, usuario)
+        if usuario:
+            ler_tiktok(usuario)
+        else:
+            print(f"Conectando a twitch.tv/{twitch}... (Ctrl+C para sair)")
+            try:
+                while True:  # a Twitch fica na thread dela; aqui só espera o Ctrl+C
+                    time.sleep(1)
+            except KeyboardInterrupt:
+                print()
     finally:
         try:
             salvar(arquivo)
@@ -3620,6 +3891,54 @@ def main():
             print(f"\nRegistro salvo em: {arquivo}")
     if getattr(sys, "frozen", False):  # no .exe a janela fecharia sem dar tempo de ler
         input("Pressione Enter para sair...")
+
+
+def ler_tiktok(usuario: str):
+    """Conecta na live do TikTok e fica nela até o Ctrl+C."""
+    client = TikTokLiveClient(unique_id=f"@{usuario}")
+    ja_conectou = False
+    do_tiktok = " do TikTok" if "twitch" in plataformas else ""
+
+    @client.on(JoinEvent)
+    async def ao_entrar(event: JoinEvent):
+        with trava_chat:
+            registrar(event.user)
+
+    @client.on(ConnectEvent)
+    async def ao_conectar(event: ConnectEvent):
+        nonlocal ja_conectou
+        if ja_conectou:
+            print(f"Voltei para a live de @{usuario}! Lendo o chat...\n")
+            falar(f"Voltei a ler o chat da live{do_tiktok}.")
+        else:
+            print(f"Conectado à live de @{usuario}! Lendo o chat...\n")
+            falar(f"Conectado ao chat da live{do_tiktok}.")
+        ja_conectou = True
+        with trava_chat:
+            avisar_geral(comecou_live(event.room_id))
+
+    @client.on(DisconnectEvent)
+    async def ao_desconectar(event: DisconnectEvent):
+        print(f"Caiu a conexão com a live{do_tiktok} (ou a live acabou). Tentando voltar...")
+        falar(f"Caiu a conexão com a live{do_tiktok}. Tentando voltar.")
+
+    @client.on(CommentEvent)
+    async def ao_comentar(event: CommentEvent):
+        with trava_chat:
+            if comentario_repetido_ou_antigo(event):
+                return
+            processar_comentario(event.user, event.comment or "", usuario)
+
+    @client.on(GiftEvent)
+    async def ao_ganhar_presente(event: GiftEvent):
+        with trava_chat:
+            if event.gift is None or event.user is None or comentario_repetido_ou_antigo(event):
+                return
+            receber_presente(event.user, event.gift.name or f"presente {event.gift.id}", event.gift.id,
+                             event.streaking, event.repeat_count or 1, usuario)
+
+    print(f"Conectando a @{usuario}... (Ctrl+C para sair)")
+    ficar_na_live(client, usuario)
 
 if __name__ == "__main__":
     main()
