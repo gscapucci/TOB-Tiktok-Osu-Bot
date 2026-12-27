@@ -10,7 +10,7 @@ registros/
 apelidos.txt
 pedidos.txt
 pedidos_por_presente.json
-# da pasta sons, só os sons padrão (os do SONS no leitor_chat.py) vão para o repositório
+# da pasta sons, só os sons padrão (os do SONS em leitor/nucleo/config.py) vão para o repositório
 sons/*
 !sons/ai-ai-ai.mp3
 !sons/banido_FzWiL58.mp3
@@ -25,7 +25,7 @@ anotacoes.txt
 tosu/
 *.log
 
-# Configurações de quem usa (o programa cria na primeira vez; os padrões ficam no leitor_chat.py)
+# Configurações de quem usa (o programa cria na primeira vez; os padrões ficam em leitor/nucleo/config.py)
 config.json
 
 # Vozes do Piper e do Kokoro (o programa baixa na primeira vez que forem usadas)

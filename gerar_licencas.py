@@ -16,7 +16,7 @@ from packaging.requirements import Requirement
 
 PASTA = os.path.dirname(os.path.abspath(__file__))
 SAIDA = os.path.join(PASTA, "dist", "licencas")
-RAIZES = ["TikTokLive", "edge-tts", "comtypes", "piper-tts", "kokoro-onnx"]  # o que o leitor_chat.py importa (veja requirements.txt)
+RAIZES = ["TikTokLive", "edge-tts", "comtypes", "piper-tts", "kokoro-onnx"]  # o que o programa importa (veja requirements.txt)
 REPOSITORIO = "https://github.com/gscapucci/TOB-Tiktok-Osu-Bot"
 
 # pacotes cuja licença precisa de explicação

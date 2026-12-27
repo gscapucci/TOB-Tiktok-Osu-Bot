@@ -9,7 +9,7 @@ import os
 import sys
 
 PASTA = os.path.dirname(os.path.abspath(__file__))
-PROGRAMA = os.path.join(PASTA, "leitor_chat.py")
+PROGRAMA = os.path.join(PASTA, "leitor", "nucleo", "config.py")  # os valores padrão
 SAIDA = sys.argv[1] if len(sys.argv) > 1 else os.path.join(PASTA, "Guia de uso - Leitor de Chat.pdf")
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_CENTER
@@ -661,7 +661,7 @@ import json as _json
 
 
 def padroes() -> dict:
-    """Os valores padrão, lidos do leitor_chat.py (o config.json é de quem usa, não serve de padrão)."""
+    """Os valores padrão, lidos do leitor\\nucleo\\config.py (o config.json é de quem usa, não serve de padrão)."""
     arvore = _ast.parse(open(PROGRAMA, encoding="utf-8").read())
     valores, ordem = {}, []
     for no in arvore.body:
