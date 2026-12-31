@@ -13,6 +13,7 @@ from leitor.nucleo import comandos
 from leitor.nucleo import config
 from leitor.nucleo import fala
 from leitor.nucleo import pedidos
+from leitor.nucleo import personalizados
 
 
 # ---------------- Sons: comandos que tocam um áudio (SONS no config.json) ----------------
@@ -242,6 +243,8 @@ def adicionar_som(nome: str, origem: str) -> str:
         raise ValueError(f"{config.PREFIXO}{nome} já é um comando do programa. Escolha outro nome.")
     if nome in config.SONS:
         raise ValueError(f"Já tem um som {config.PREFIXO}{nome}. Apague o antigo antes, ou use outro nome.")
+    if nome in config.MEUS_COMANDOS:
+        raise ValueError(f"Você já tem um comando {config.PREFIXO}{nome}. Escolha outro nome para o som.")
     if ext not in EXTENSOES_SOM:
         raise ValueError("Use um arquivo .mp3 ou .wav.")
     try:
@@ -303,6 +306,9 @@ def apagar_som(nome: str) -> str:
         mensagem += f" Estes presentes não tocam mais som: {', '.join(de_presentes)}."
     if de_metas:
         mensagem += f" Estas metas de curtidas não tocam mais som: {', '.join(de_metas)}."
+    de_comandos = [config.PREFIXO + n for n in personalizados.nomes() if config.MEUS_COMANDOS[n]["som"] == nome]
+    if de_comandos:
+        mensagem += f" Estes comandos seus ficaram sem som: {', '.join(de_comandos)}."
     if not os.path.isabs(arquivo) and arquivo not in (s["arquivo"] for s in config.SONS.values()):
         try:
             os.remove(caminho_do_som(arquivo))

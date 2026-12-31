@@ -4,10 +4,12 @@ Cada campo grava sozinho quando a pessoa termina de mexer (sem botão Salvar), e
 muda por outro caminho (um comando no chat, por exemplo), a não ser que a pessoa esteja mexendo nele.
 """
 
-from PySide6.QtCore import QTimer, Signal
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QHBoxLayout, QLabel, QLineEdit,
-                               QPlainTextEdit, QSpinBox, QVBoxLayout, QWidget)
+from PySide6.QtCore import QRect, Qt, QTimer, Signal
+from PySide6.QtGui import QPainter
+from PySide6.QtWidgets import (QComboBox, QHBoxLayout, QLabel, QLineEdit,
+                               QPlainTextEdit, QScrollArea, QSpinBox, QVBoxLayout, QWidget)
 
+from leitor.app.tema import Chave, setinha
 from leitor.nucleo import config
 
 
@@ -22,12 +24,22 @@ def explicacao(texto: str) -> QLabel:
 class Lista(QComboBox):
     """A rodinha do mouse rola a tela em vez de trocar a escolha (cada campo grava sozinho)."""
 
+    def paintEvent(self, e):
+        super().paintEvent(e)
+        setinha(QPainter(self), QRect(self.width() - 26, 0, 20, self.height()))
+
     def wheelEvent(self, e):
         e.ignore()  # vai para a tela, que rola
 
 
 class Numero(QSpinBox):
     """A rodinha do mouse rola a tela em vez de mudar o número."""
+
+    def paintEvent(self, e):
+        super().paintEvent(e)
+        q, x, meio = QPainter(self), self.width() - 25, self.height() // 2
+        setinha(q, QRect(x, 3, 24, meio - 3), para_cima=True)
+        setinha(q, QRect(x, meio, 24, meio - 3))
 
     def wheelEvent(self, e):
         e.ignore()
@@ -51,19 +63,20 @@ class Campo(QWidget):
         self.chave, self.ler, self.gravar, self.secreta = chave, ler, gravar, secreta
         self.escolhas = escolhas
         caixa = QVBoxLayout(self)
-        caixa.setContentsMargins(0, 4, 0, 6)
-        caixa.setSpacing(3)
+        caixa.setContentsMargins(0, 6, 0, 8)
+        caixa.setSpacing(5)
         self.tipo = type(padrao)
         if self.tipo is bool:
-            self.controle = QCheckBox(rotulo)
+            self.controle = Chave(rotulo)
             self.controle.toggled.connect(lambda v: self.gravar(self.chave, v))
             caixa.addWidget(self.controle)
         else:
             titulo = QLabel(rotulo)
-            titulo.setStyleSheet("font-weight: bold")
+            titulo.setStyleSheet("font-weight: 600")
             caixa.addWidget(titulo)
             if escolhas:
                 self.controle = Lista()
+                self.controle.setMaximumWidth(460)
                 for valor, nome in escolhas:
                     self.controle.addItem(nome, valor)
                 self.controle.activated.connect(lambda i: self.gravar(self.chave, self.controle.itemData(i)))
@@ -85,6 +98,7 @@ class Campo(QWidget):
                 self.controle.terminou.connect(self._gravar_lista)
             else:
                 self.controle = QLineEdit()
+                self.controle.setMaximumWidth(460)
                 if secreta:
                     self.controle.setEchoMode(QLineEdit.Password)
                 self.controle.editingFinished.connect(self._gravar_texto)
@@ -199,3 +213,19 @@ def linha(*widgets, esticar=True) -> QHBoxLayout:
         caixa.addStretch(1)
     return caixa
 
+
+def tela_que_rola(tela) -> QVBoxLayout:
+    """Prepara uma tela que rola e devolve onde pôr as partes dela."""
+    fora = QVBoxLayout(tela)
+    fora.setContentsMargins(0, 0, 0, 0)
+    rolagem = QScrollArea()
+    rolagem.setWidgetResizable(True)
+    rolagem.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+    fora.addWidget(rolagem)
+    dentro = QWidget()
+    dentro.setObjectName("dentro")
+    caixa = QVBoxLayout(dentro)
+    caixa.setContentsMargins(0, 0, 12, 0)
+    caixa.setSpacing(16)
+    rolagem.setWidget(dentro)
+    return caixa

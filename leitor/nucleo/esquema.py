@@ -139,4 +139,4 @@ CAMPOS = (
 
 POR_CHAVE = {c.chave: c for c in CAMPOS}
 # opções que não estão no esquema porque têm tela própria
-TELAS_PROPRIAS = ("jogo", "jogos", "sons", "presentes", "metas_curtidas", "atalhos", "comandos_desativados")
+TELAS_PROPRIAS = ("jogo", "jogos", "sons", "meus_comandos", "presentes", "metas_curtidas", "atalhos", "comandos_desativados")

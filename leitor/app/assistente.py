@@ -4,6 +4,7 @@ from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QLabel, QLineEdit, QMe
                                QVBoxLayout)
 
 from leitor import jogos
+from leitor.app import tema
 from leitor.app.campos import Lista, explicacao
 from leitor.nucleo import config
 
@@ -14,8 +15,10 @@ class Assistente(QDialog):
         self.setWindowTitle("Bem-vindo ao Leitor de Chat")
         self.setMinimumWidth(480)
         caixa = QVBoxLayout(self)
+        caixa.setContentsMargins(24, 20, 24, 20)
+        caixa.setSpacing(9)
         titulo = QLabel("Vamos começar")
-        titulo.setStyleSheet("font-size: 18px; font-weight: bold")
+        titulo.setObjectName("titulo")
         caixa.addWidget(titulo)
         caixa.addWidget(explicacao("O programa lê o chat da sua live em voz alta. Preencha onde você faz live "
                                    "(um ou os dois). Tudo isso dá para mudar depois em Configurações."))
@@ -42,6 +45,8 @@ class Assistente(QDialog):
 
         botoes = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         botoes.button(QDialogButtonBox.Ok).setText("Conectar")
+        botoes.button(QDialogButtonBox.Ok).setProperty("principal", True)
+        tema.barra_escura(self)
         botoes.button(QDialogButtonBox.Cancel).setText("Depois")
         botoes.accepted.connect(self.aceitar)
         botoes.rejected.connect(self.reject)

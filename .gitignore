@@ -10,6 +10,7 @@ registros/
 apelidos.txt
 pedidos.txt
 pedidos_por_presente.json
+contadores.json
 # da pasta sons, só os sons padrão (os do SONS em leitor/nucleo/config.py) vão para o repositório
 sons/*
 !sons/ai-ai-ai.mp3

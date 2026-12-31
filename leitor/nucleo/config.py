@@ -78,6 +78,10 @@ SONS = {"ai": {"arquivo": "ai-ai-ai.mp3", "volume": 100, "ligado": True},
         "cano": {"arquivo": "metal-pipe-clang.mp3", "volume": 100, "ligado": True},
         "zap": {"arquivo": "som-do-zap-zap-estourado.mp3", "volume": 100, "ligado": True},
         "fah": {"arquivo": "fahhhhhhhhhhhhhh.mp3", "volume": 100, "ligado": True}}
+# comandos personalizados, criados no app: "comando": {"texto": o que a voz fala, "som": um dos SONS ("" = nenhum),
+# "so_mods": true (só você e os mods) ou false (todo mundo), "ligado": true ou false}
+# No texto: {nome}, {texto}, {contador} e {sorteio:sim|não|talvez} (veja personalizados.py).
+MEUS_COMANDOS = {}
 # presentes da live que tocam um dos SONS: "nome do presente": "som". ex.: {"Rose": "fah", "GG": "ai"}
 # O nome é o que aparece na janela quando alguém manda o presente (maiúsculas e espaços tanto faz).
 PRESENTES = {}
@@ -119,7 +123,7 @@ PASTA_SONS = os.path.join(PASTA, "sons")  # onde ficam os arquivos dos SONS (o a
 OPCOES = {nome.lower(): nome for nome in (
     "TIKTOK_USUARIO", "TWITCH_CANAL", "VOZ", "SERVIDOR_VOZ", "CHAVE_AZURE", "REGIAO_AZURE", "CHAVE_GOOGLE", "VOZ_GOOGLE",
     "CHAVE_ELEVENLABS", "VOZ_ELEVENLABS", "CHAVE_OPENAI", "VOZ_OPENAI", "VOZ_PIPER", "VOZ_KOKORO", "VELOCIDADE", "VOLUME", "LER_NOME", "LER_PLATAFORMA", "TAMANHO_MAXIMO", "FILA_MAXIMA", "PALAVRAS_BLOQUEADAS",
-    "USUARIOS_SILENCIADOS", "PREFIXO", "MODERADORES", "ESPERA_COMANDO", "ESPERA_SOM", "SONS", "PRESENTES", "METAS_CURTIDAS", "PEDIDOS_MAXIMOS", "PEDIDOS_POR_PESSOA", "FILA_PEDIDOS", "PEDIR_COM_PRESENTE", "PRESENTE_GERAL_LIVES", "COMANDOS_DESATIVADOS", "ATALHOS",
+    "USUARIOS_SILENCIADOS", "PREFIXO", "MODERADORES", "ESPERA_COMANDO", "ESPERA_SOM", "SONS", "MEUS_COMANDOS", "PRESENTES", "METAS_CURTIDAS", "PEDIDOS_MAXIMOS", "PEDIDOS_POR_PESSOA", "FILA_PEDIDOS", "PEDIR_COM_PRESENTE", "PRESENTE_GERAL_LIVES", "COMANDOS_DESATIVADOS", "ATALHOS",
     "JOGO", "JOGOS")}
 OPCOES_ANTIGAS = ("janela_pedidos", "atalho_proximo", "web_porta", "web_rede_local", "abrir_pagina")  # opções de versões anteriores: ignoradas sem aviso
 # (o atalho_proximo virou um dos ATALHOS: carregar_config passa ele para lá)
@@ -183,7 +187,7 @@ def aplicar_config(config: dict) -> list:
         ok = isinstance(valor, esperado) and not (esperado is int and isinstance(valor, bool))
         if ok and esperado is list:
             ok = all(isinstance(x, str) for x in valor)
-        if ok and esperado is dict and nome not in ("SONS", "JOGOS"):  # conferidos em conferir_sons e conferir_jogos
+        if ok and esperado is dict and nome not in ("SONS", "MEUS_COMANDOS", "JOGOS"):  # conferidos logo abaixo
             ok = all(isinstance(k, str) and isinstance(v, str) for k, v in valor.items())
         if not ok:
             avisos.append(f"\"{chave}\" deveria ser {TIPOS.get(esperado, esperado.__name__)}. "
@@ -196,6 +200,9 @@ def aplicar_config(config: dict) -> list:
         if nome == "SONS":
             valor, avisos_sons = efeitos.conferir_sons(valor)
             avisos += avisos_sons
+        if nome == "MEUS_COMANDOS":
+            valor, avisos_meus = personalizados.conferir(valor)
+            avisos += avisos_meus
         if nome == "PRESENTES":
             valor, avisos_presentes = efeitos.conferir_presentes(valor)
             avisos += avisos_presentes
@@ -242,6 +249,8 @@ def aplicar_config(config: dict) -> list:
         globals()[nome] = valor
     if any(c.lower() == "atalhos" for c in config):  # depois do resto: os sons podem ter vindo junto
         avisos += atalhos.atalhos_sem_comando()
+    if any(c.lower() == "meus_comandos" for c in config):
+        avisos += personalizados.nomes_repetidos()
     return avisos
 
 
@@ -373,4 +382,5 @@ from leitor.nucleo import chat
 from leitor.nucleo import comandos
 from leitor.nucleo import efeitos
 from leitor.nucleo import eventos
-from leitor.nucleo import fala  # noqa: E402
+from leitor.nucleo import fala
+from leitor.nucleo import personalizados  # noqa: E402

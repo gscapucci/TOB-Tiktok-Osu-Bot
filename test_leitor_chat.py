@@ -13,8 +13,11 @@ import unittest
 from unittest import mock
 
 from leitor.jogos import osu
-from leitor.nucleo import atalhos, chat, comandos, config, efeitos, esquema, fala, painel, pedidos
+from leitor.nucleo import atalhos, chat, comandos, config, efeitos, esquema, fala, painel, pedidos, personalizados
 from leitor.plataformas import twitch
+
+
+GRAVAR_CONTADORES = personalizados._gravar  # o de verdade: os testes trocam para não gravar nada
 
 
 class TestTwitch(unittest.TestCase):
@@ -268,6 +271,136 @@ class TestPular(unittest.TestCase):
         pulou.assert_called_once()
 
 
+class TestPersonalizados(unittest.TestCase):
+    """Os comandos que a pessoa cria. Nada é gravado: nem o config.json, nem o contadores.json."""
+    def setUp(self):
+        self.falas, self.logs = [], []
+        for alvo, nome, valor in (
+                (config, "MEUS_COMANDOS", {}), (config, "SONS", {"ai": {"arquivo": "ai.mp3", "volume": 100, "ligado": True}}),
+                (config, "ATALHOS", {}), (config, "COMANDOS_DESATIVADOS", []), (config, "PALAVRAS_BLOQUEADAS", ["feio"]),
+                (config, "MODERADORES", ["mod"]), (config, "salvar_config", lambda: None),
+                (personalizados, "_contadores", {}), (personalizados, "_gravar", lambda: None),
+                (comandos, "ultimo_comando", {}), (efeitos, "ultimo_som", 0.0), (fala, "pausado", False),
+                (fala, "falar", self.falas.append), (fala, "adiantar_voz_local", lambda: None),
+                (efeitos, "sons_disponiveis", lambda: {"ai": {"caminho": "ai.mp3", "volume": 100}}),
+                (comandos.eventos, "log", lambda t="", tipo="": self.logs.append(t))):
+            p = mock.patch.object(alvo, nome, valor)
+            p.start()
+            self.addCleanup(p.stop)
+
+    def usar(self, texto, uid="ana", nome="Ana"):
+        """Alguém manda o comando. Devolve (era comando, o que saiu pela voz)."""
+        self.falas.clear()
+        era = comandos.tratar_comando(mock.Mock(unique_id=uid, nick_name=nome), nome, texto, "dono")
+        return era, list(self.falas)
+
+    def test_fala_com_os_campos(self):
+        personalizados.salvar("!Discord", "{nome}, o link está na bio! {TEXTO}")
+        self.assertEqual(self.usar("!discord valeu"), (True, ["Ana, o link está na bio! valeu"]))
+        self.assertEqual(self.usar("!naoexiste"), (False, []))
+
+    def test_sorteio(self):
+        saidas = {personalizados.montar("{sorteio:sim, {nome}|não|talvez}.", "Ana", "", 0) for _ in range(300)}
+        self.assertEqual(saidas, {"sim, Ana.", "não.", "talvez."})
+
+    def test_o_que_o_chat_escreve_nao_e_interpretado(self):
+        self.assertEqual(personalizados.montar("{texto} / {nome}", "{contador}", "{nome} {sorteio:a|b}", 7),
+                         "{nome} {sorteio:a|b} / {contador}")
+
+    def test_contador(self):
+        personalizados.salvar("mortes", "Morreu {contador} vezes", so_mods=True)
+        self.assertEqual(self.usar("!mortes"), (True, []))  # quem não é mod: ignora calado e não conta
+        self.assertEqual(self.usar("!mortes", "mod")[1], ["Morreu 1 vezes"])
+        self.assertEqual(self.usar("!mortes", "mod")[1], ["Morreu 2 vezes"])
+        with mock.patch.object(fala, "pausado", True):  # no mudo não fala, mas conta
+            self.assertEqual(self.usar("!mortes", "dono"), (True, []))
+        self.assertEqual(personalizados.contador("mortes"), 3)
+        self.falas.clear()
+        personalizados.testar("{contador}", "", 9)  # testar não conta
+        self.assertEqual(self.falas, ["10"])
+        self.assertEqual(personalizados.contador("mortes"), 3)
+
+    def test_contadores_no_arquivo(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as pasta:
+            arquivo = os.path.join(pasta, "contadores.json")
+            with mock.patch.object(personalizados, "ARQUIVO_CONTADORES", arquivo):
+                personalizados.somar("mortes")
+                GRAVAR_CONTADORES()
+                personalizados._contadores = None  # como se o programa tivesse sido aberto de novo
+                self.assertEqual(personalizados.contador("mortes"), 1)
+                with open(arquivo, "w") as f:
+                    f.write("estragado")
+                personalizados._contadores = None
+                self.assertEqual(personalizados.contador("mortes"), 0)
+
+    def test_som_e_espera(self):
+        personalizados.salvar("susto", "Buu!", "ai")
+        personalizados.salvar("grito", "", "ai")
+        self.assertEqual(self.usar("!susto")[1], [("som", "ai.mp3", 100), "Buu!"])
+        self.assertEqual(self.usar("!susto"), (True, []))  # a mesma pessoa, antes da espera entre comandos
+        self.assertEqual(self.usar("!susto", "bia")[1], ["Buu!"])  # outra, na espera entre sons: só o texto
+        self.assertEqual(self.usar("!grito", "caio"), (True, []))  # só som: espera
+
+    def test_palavra_bloqueada(self):
+        personalizados.salvar("abraco", "{nome} abraçou {texto}")
+        self.assertEqual(self.usar("!abraco FEIO"), (True, []))
+        self.assertEqual(self.usar("!abraco Caio", "bia", "Bia")[1], ["Bia abraçou Caio"])
+
+    def test_nomes_que_nao_dao(self):
+        personalizados.salvar("oi", "oi")
+        for nome in ("", "!!!", "pedir", "vol", "np", "ai", "oi", "x" * 21):
+            with self.assertRaises(ValueError, msg=nome):
+                personalizados.salvar(nome, "texto")
+        with self.assertRaises(ValueError):  # e um som novo não pega o nome de um comando
+            efeitos.adicionar_som("oi", __file__)
+
+    def test_textos_que_nao_dao(self):
+        for texto in ("", "{fulano}", "{nome", "nome}", "{sorteio:um}", "{sorteio}", "{sorteio:{x}|b}", "x" * 301):
+            with self.assertRaises(ValueError, msg=texto):
+                personalizados.salvar("teste", texto)
+        self.assertEqual(config.MEUS_COMANDOS, {})
+
+    def test_editar_ligar_e_apagar(self):
+        personalizados.salvar("mortes", "{contador}")
+        personalizados.salvar("oi", "oi")
+        config.ATALHOS = {"f13": "mortes 1"}
+        personalizados.mudar_contador("mortes", 5)
+        personalizados.salvar("derrotas", "{contador}!", antigo="mortes")
+        self.assertEqual(list(config.MEUS_COMANDOS), ["derrotas", "oi"])
+        self.assertEqual((personalizados.contador("derrotas"), personalizados.contador("mortes")), (5, 0))
+        self.assertEqual(config.ATALHOS, {"f13": "derrotas 1"})
+        self.usar("!desligar derrotas", "dono")
+        self.assertEqual(self.usar("!derrotas", "mod"), (True, []))
+        self.usar("!ligar derrotas", "dono")
+        self.assertEqual(self.usar("!derrotas", "mod")[1], ["6!"])
+        personalizados.apagar("derrotas")
+        self.assertEqual(self.usar("!derrotas", "mod"), (False, []))
+        self.assertEqual(personalizados.contador("derrotas"), 0)
+
+    def test_atalho_e_lista_de_comandos(self):
+        personalizados.salvar("oi", "Oi, gente!")
+        personalizados.salvar("segredo", "x", so_mods=True)
+        config.ATALHOS = {"f13": "oi"}
+        self.assertEqual(atalhos.atalhos_sem_comando(), [])
+        self.falas.clear()
+        atalhos.usar_atalho("f13", "oi")
+        self.assertEqual(self.falas, ["Oi, gente!"])
+        lista = self.usar("!comandos")[1][0]
+        self.assertIn("oi", lista)
+        self.assertNotIn("segredo", lista)
+
+    def test_conferir_config(self):
+        certos, avisos = personalizados.conferir({
+            "!Oi": "olá", "vazio": {}, "np": {"texto": "meu"}, "ruim": {"texto": "a", "so_mods": "sim"}, "x": 3})
+        self.assertEqual(certos["oi"], {"texto": "olá", "som": "", "so_mods": False, "ligado": True})
+        self.assertFalse(certos["ruim"]["so_mods"])
+        self.assertEqual(set(certos), {"oi", "np", "ruim"})
+        self.assertEqual(len(avisos), 4)
+        config.MEUS_COMANDOS = certos
+        self.assertIsNone(personalizados.achar("np"))  # o do programa ganha, mas o da pessoa não se perde
+
+
 class TestRodinha(unittest.TestCase):
     """Rolar uma tela com o mouse em cima de um campo não pode mudar o campo (cada um grava sozinho)."""
 
@@ -285,6 +418,7 @@ class TestRodinha(unittest.TestCase):
         ponte = Ponte()
         with mock.patch.object(config, "mudar_config") as gravou, \
                 mock.patch.object(config, "PRESENTES", {"Rose": "ai"}), \
+                mock.patch.object(config, "MEUS_COMANDOS", {"oi": dict(personalizados.PADRAO, texto="oi")}), \
                 mock.patch.object(config, "METAS_CURTIDAS", {"100": "ai"}):
             for tela in (Configuracoes(ponte, mock.Mock()), Pedidos(ponte), Sons(ponte), Comandos(ponte)):
                 tela.resize(700, 200)  # baixa, para ter o que rolar

@@ -215,7 +215,7 @@ s.append(tabela(["Tela", "O que tem"], [
                        "falta falar e Testar a voz. Os avisos de erro também aparecem aqui."],
     ["<b>Pedidos</b>", "A fila, os botões para atender, a Janela da fila e as opções dos pedidos."],
     ["<b>Sons e presentes</b>", "Os comandos de som, os presentes que tocam um som e as metas de curtidas."],
-    ["<b>Comandos e atalhos</b>", "Os atalhos de teclado e uma caixinha para ligar e desligar cada comando."],
+    ["<b>Comandos e atalhos</b>", "Os atalhos de teclado, os comandos que você cria e uma chave para ligar e desligar cada comando."],
     ["<b>Configurações</b>", "Suas lives, o jogo, a voz, a leitura do chat e a moderação."],
 ], [42, 128]))
 
@@ -325,6 +325,26 @@ s.append(p(f"<b>Lucas</b> escreve {cmd('!mensagens')}"))
 s.append(fala("Lucas, você mandou 12 mensagens nesta live."))
 s.append(atencao("Cada pessoa só pode usar <b>um comando a cada 15 segundos</b>. Os comandos a mais "
                  "são ignorados, para ninguém lotar a voz. Você e os moderadores não têm esse limite."))
+s.append(p("Comandos personalizados", h2))
+s.append(p("Você cria comandos que falam o que você quiser. Por exemplo, com o texto "
+           "<b>{nome}, o link do Discord está na bio!</b>, a <b>Ana</b> escreve "
+           f"{cmd('!discord')} e a voz responde:"))
+s.append(fala("Ana, o link do Discord está na bio!"))
+s.append(passos([
+    ("Clique em Criar comando", "Fica em <b>Comandos e atalhos</b>, na parte <b>Meus comandos</b>."),
+    ("Escreva o nome e o que a voz fala", "O botão <b>Testar</b> fala o texto antes de salvar. Se quiser, escolha um som "
+                                          "para tocar antes da fala."),
+    ("Escolha quem usa e salve", "Todo mundo, ou só você e os moderadores. Já vale na hora."),
+]))
+s.append(tabela(["No texto", "Vira"], [
+    ["<b>{nome}</b>", "Quem usou o comando."],
+    ["<b>{texto}</b>", "O que a pessoa escreveu depois do comando. Ex.: <b>{nome} deu um abraço em {texto}!</b>"],
+    ["<b>{contador}</b>", "Quantas vezes o comando já foi usado. Ex.: <b>Já morri {contador} vezes.</b> Continua de uma live "
+                          "para a outra; em <b>Editar</b> dá para mudar o número."],
+    ["<b>{sorteio:sim|não|talvez}</b>", "Uma das opções, sorteada na hora. Separe as suas com |."],
+], [55, 115]))
+s.append(dica(f"Num contador como o {cmd('!mortes')}, deixe só você e os moderadores usarem, e ponha o comando numa "
+              "tecla (<b>Atalhos de teclado</b>, no fim da seção 5): assim você conta sem sair do jogo."))
 s.append(p("Sons", h2))
 s.append(p(f"Você cria comandos que tocam um áudio: o som <b>ai</b> toca quando alguém escreve {cmd('!ai')}. "
            "O som entra na fila da voz, então nunca toca por cima de uma fala. Os sons ficam no config.json, "
@@ -644,6 +664,7 @@ s.append(tabela(["Função", "Durante a live", "No config.json"], [
     ["Fila de pedidos", cmd("!filapedidos"), '"fila_pedidos": true / false'],
     ["Pedir só com presente", cmd("!pedidopresente"), '"pedir_com_presente": true / false'],
     ["Atalhos de teclado", "—", '"atalhos": {"ctrl+alt+n": "proximo"}'],
+    ["Comandos personalizados", f"{cmd('!ligar')} / {cmd('!desligar')}", '"meus_comandos" (seção 9)'],
     ["Aviso de mapa novo", cmd("!avisos mapa"), '"avisar_mapa": true / false'],
     ["Aviso de recorde", cmd("!avisos recorde"), '"avisar_recorde": true / false'],
     ["Moderadores", f"{cmd('!mod')} / {cmd('!desmod')} (só você)", '"moderadores": ["usuario"]'],
@@ -790,6 +811,9 @@ s.append(opcoes([
              "(uma parte do volume geral: 100 = igual à voz), e se ele está ligado (true ou false). "
              "Ex.: <b>{\"zap\": {\"arquivo\": \"zap.mp3\", \"volume\": 40, \"ligado\": true}}</b>. "
              "Mais fácil no programa, em Sons e presentes."),
+    ("meus_comandos", "Os comandos que você criou: o texto que a voz fala, um som, se é só para os mods e se está "
+                      "ligado. Ex.: <b>{\"oi\": {\"texto\": \"Oi, {nome}!\", \"som\": \"\", \"so_mods\": false, "
+                      "\"ligado\": true}}</b>. Mais fácil no programa, em Comandos e atalhos."),
     ("presentes", "Qual som toca quando alguém manda cada presente: o nome do presente e o som, sem o !. "
                   "Ex.: <b>{\"Rose\": \"fah\"}</b>. Mais fácil no programa, em Sons e presentes."),
     ("metas_curtidas", "Só no TikTok: qual som toca a cada tantas curtidas na live. "
@@ -872,6 +896,7 @@ s.append(tabela(["Arquivo", "O que tem"], [
                             "<b>7 dias</b> também são apagados sozinhos quando o programa abre."],
     ["<b>apelidos.txt</b>", "Os apelidos usados pela voz. Pode editar durante a live, vale na hora."],
     ["<b>pedidos.txt</b>", "A fila de pedidos, atualizada na hora."],
+    ["<b>contadores.json</b>", "Os contadores dos comandos que você criou."],
     ["<b>registros\\erros.log</b>", "Erros do programa, se acontecerem. Mande este arquivo se precisar de ajuda."],
     ["<b>vozes\\</b>", "As vozes do Piper e do Kokoro, se você usar."],
     ["<b>sons\\</b>", "Os arquivos dos sons. Qual comando toca cada um fica no config.json, em sons."],

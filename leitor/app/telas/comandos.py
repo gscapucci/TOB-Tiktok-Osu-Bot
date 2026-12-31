@@ -1,25 +1,22 @@
-"""Tela Comandos: liga e desliga cada comando do chat, e os atalhos de teclado."""
+"""Tela Comandos: os atalhos de teclado, os comandos personalizados, e ligar e desligar cada comando do chat."""
 
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QKeySequence
-from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QGroupBox, QHBoxLayout, QHeaderView,
-                               QKeySequenceEdit, QLabel, QMessageBox, QPushButton, QScrollArea, QTableWidget,
-                               QTableWidgetItem, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import QGroupBox, QHBoxLayout, QKeySequenceEdit, QLabel, QMessageBox, QTableWidgetItem, \
+    QVBoxLayout, QWidget
 
-from leitor.app.campos import Lista, explicacao
-from leitor.nucleo import atalhos, comandos, config, eventos, painel
+from leitor.app import tema
+from leitor.app.campos import Lista, explicacao, tela_que_rola
+from leitor.app.editar_comando import EditarComando
+from leitor.nucleo import atalhos, comandos, config, eventos, painel, personalizados
 
 
 class Comandos(QWidget):
     def __init__(self, ponte):
         super().__init__()
-        fora = QVBoxLayout(self)
-        fora.setContentsMargins(0, 0, 0, 0)
-        rolagem = QScrollArea()
-        rolagem.setWidgetResizable(True)
-        fora.addWidget(rolagem)
-        dentro = QWidget()
-        self.caixa = QVBoxLayout(dentro)
-        rolagem.setWidget(dentro)
+        self.caixa = tela_que_rola(self)
+        self.caixa.addLayout(tema.cabecalho("Comandos e atalhos", "Teclas para usar durante o jogo, e o que o "
+                                            "chat pode ou não usar."))
 
         # --- atalhos de teclado
         grupo = QGroupBox("Atalhos de teclado")
@@ -27,16 +24,7 @@ class Comandos(QWidget):
         g.addWidget(explicacao("Uma tecla manda um comando como se fosse você no chat, mesmo com o jogo em tela "
                                "cheia. Ex.: Ctrl+Alt+N para o próximo pedido. Use teclas com Ctrl, Alt ou Shift "
                                "(ou F13 a F24, Pause), para não atrapalhar o jogo."))
-        self.t_atalhos = QTableWidget(0, 3)
-        self.t_atalhos.setHorizontalHeaderLabels(["Tecla", "Comando", ""])
-        self.t_atalhos.verticalHeader().hide()
-        self.t_atalhos.setSelectionMode(QAbstractItemView.NoSelection)
-        self.t_atalhos.setEditTriggers(QAbstractItemView.NoEditTriggers)
-        cab = self.t_atalhos.horizontalHeader()
-        cab.setSectionResizeMode(0, QHeaderView.ResizeToContents)
-        cab.setSectionResizeMode(1, QHeaderView.Stretch)
-        cab.setSectionResizeMode(2, QHeaderView.ResizeToContents)
-        self.t_atalhos.setMinimumHeight(140)
+        self.t_atalhos = tema.Tabela(["Tecla", "Comando", ""], esticar=1, vazia="Nenhum atalho ainda.")
         g.addWidget(self.t_atalhos)
         novo = QHBoxLayout()
         self.tecla = QKeySequenceEdit()
@@ -47,13 +35,26 @@ class Comandos(QWidget):
         self.comando.setEditable(True)
         self.comando.setMinimumWidth(220)
         self.comando.lineEdit().setPlaceholderText("Comando (ex.: proximo, volume 50)")
-        b = QPushButton("Adicionar")
+        b = tema.botao("Adicionar", "mais", principal=True)
         b.clicked.connect(self.adicionar_atalho)
         novo.addWidget(QLabel("Clique e aperte a tecla:"))
         for w in (self.tecla, self.comando, b):
             novo.addWidget(w)
         novo.addStretch(1)
         g.addLayout(novo)
+        self.caixa.addWidget(grupo)
+
+        # --- comandos personalizados
+        grupo = QGroupBox("Meus comandos")
+        g = QVBoxLayout(grupo)
+        g.addWidget(explicacao("Crie comandos que falam o que você quiser: um !discord que avisa onde está o link, um "
+                               "!mortes que conta... Também dá para usar numa tecla, em Atalhos de teclado."))
+        self.t_meus = tema.Tabela(["Comando", "O que faz", "Quem usa", "Ligado", "", ""], esticar=1,
+                                  vazia="Nenhum comando seu ainda.")
+        g.addWidget(self.t_meus)
+        b = tema.botao("Criar comando...", "mais", principal=True)
+        b.clicked.connect(lambda _=False: self.editar_comando())
+        g.addWidget(b, alignment=Qt.AlignLeft)
         self.caixa.addWidget(grupo)
 
         # --- comandos (montados em atualizar: mudam com o jogo)
@@ -76,13 +77,34 @@ class Comandos(QWidget):
                       or atalhos.comando_base(cmd) in config.SONS)
             item = QTableWidgetItem(p + cmd + ("" if existe else "   (não existe esse comando nem esse som)"))
             self.t_atalhos.setItem(i, 1, item)
-            b = QPushButton("Tirar")
+            b = tema.botao("Tirar", "apagar", discreto=True)
             b.clicked.connect(lambda _=False, t=tecla: self.tirar_atalho(t))
-            self.t_atalhos.setCellWidget(i, 2, b)
+            self.t_atalhos.setCellWidget(i, 2, tema.celula(b))
+        self.t_meus.setRowCount(len(config.MEUS_COMANDOS))
+        for i, (nome, meu) in enumerate(config.MEUS_COMANDOS.items()):
+            self.t_meus.setItem(i, 0, QTableWidgetItem(p + nome))
+            som = f"som {meu['som']}" + ("" if meu["som"] in config.SONS else " (apagado)") if meu["som"] else ""
+            faz = " + ".join(x for x in (meu["texto"], som) if x)
+            if not personalizados.achar(nome):
+                faz = "(o programa já tem um comando com esse nome: edite e troque)"
+            item = QTableWidgetItem(faz)
+            item.setToolTip(faz)
+            self.t_meus.setItem(i, 1, item)
+            self.t_meus.setItem(i, 2, QTableWidgetItem("Você e mods" if meu["so_mods"] else "Todo mundo"))
+            ligado = tema.Chave()
+            ligado.setChecked(meu["ligado"])
+            ligado.toggled.connect(lambda v, n=nome: self.ligar_meu(n, v))
+            self.t_meus.setCellWidget(i, 3, tema.celula(ligado))
+            editar = tema.botao("Editar", "editar")
+            editar.clicked.connect(lambda _=False, n=nome: self.editar_comando(n))
+            self.t_meus.setCellWidget(i, 4, tema.celula(editar))
+            apagar = tema.botao("Apagar", "apagar", discreto=True)
+            apagar.clicked.connect(lambda _=False, n=nome: self.apagar_meu(n))
+            self.t_meus.setCellWidget(i, 5, tema.celula(apagar))
         texto = self.comando.currentText()
         self.comando.clear()
         self.comando.addItems(["proximo", "pular", "mudo", "voltar", "limpar", "remover 1", "abrirpedidos", "fecharpedidos"]
-                              + [s for s in config.SONS])
+                              + personalizados.nomes() + [s for s in config.SONS])
         self.comando.setEditText(texto)
 
         # a lista de comandos depende do jogo e dos desligados: remonta só quando muda
@@ -94,27 +116,39 @@ class Comandos(QWidget):
             w = self.cmds.takeAt(0).widget()
             if w is not None:
                 w.deleteLater()
-        self.cmds.addWidget(explicacao("Desmarque um comando para desligar ele no chat (para todo mundo, até "
+        self.cmds.addWidget(explicacao("Desligue aqui um comando que o chat não deve usar (vale para todo mundo, até "
                                        "para você). Os moderadores também ligam e desligam pelo chat: "
                                        f"{p}desligar top, {p}ligar top."))
         self.caixas = {}
         for titulo, lista in painel.grupos_de_comandos():
-            r = QLabel(f"<b>{titulo}</b>")
-            r.setContentsMargins(0, 8, 0, 0)
+            r = QLabel(titulo)
+            r.setProperty("secao", True)
+            r.setContentsMargins(0, 14, 0, 4)
             self.cmds.addWidget(r)
             for cmd in lista:
                 outros = painel.apelidos_de(cmd)
                 texto = p + cmd + (f"  (ou {', '.join(p + a for a in outros)})" if outros else "")
-                caixa = QCheckBox(texto)
+                caixa = tema.Chave(texto)
                 caixa.setChecked(not comandos.desativado(cmd))
                 if cmd in painel.SEMPRE_LIGADOS:
                     caixa.setEnabled(False)
                 caixa.toggled.connect(lambda v, c=cmd: self.ligar(c, v))
                 self.cmds.addWidget(caixa)
                 d = explicacao(comandos.descricao(cmd))
-                d.setContentsMargins(24, 0, 0, 4)
+                d.setContentsMargins(51, 0, 0, 8)
                 self.cmds.addWidget(d)
                 self.caixas[cmd] = caixa
+
+    def editar_comando(self, nome=""):
+        EditarComando(self, nome).exec()
+
+    def ligar_meu(self, nome, ligado):
+        eventos.log(f"[{personalizados.ligar(nome, ligado)}]")
+
+    def apagar_meu(self, nome):
+        r = QMessageBox.question(self, "Apagar comando", f"Apagar o comando {config.PREFIXO}{nome}?")
+        if r == QMessageBox.Yes:
+            eventos.log(f"[{personalizados.apagar(nome)}]")
 
     def ligar(self, cmd, ligado):
         outros = [c for c in config.COMANDOS_DESATIVADOS if c != cmd]

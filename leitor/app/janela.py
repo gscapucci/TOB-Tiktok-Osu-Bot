@@ -2,11 +2,12 @@
 
 import os
 
-from PySide6.QtCore import QSettings, Qt, QUrl
+from PySide6.QtCore import QSettings, QSize, Qt, QUrl
 from PySide6.QtGui import QDesktopServices
-from PySide6.QtWidgets import (QHBoxLayout, QLabel, QListWidget, QMainWindow, QStackedWidget, QVBoxLayout,
+from PySide6.QtWidgets import (QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMainWindow, QStackedWidget, QVBoxLayout,
                                QWidget)
 
+from leitor.app import tema
 from leitor.app.telas.ao_vivo import AoVivo
 from leitor.app.telas.comandos import Comandos
 from leitor.app.telas.configuracoes import Configuracoes
@@ -20,30 +21,41 @@ class Janela(QMainWindow):
         super().__init__()
         self.ponte = ponte
         self.setWindowTitle("Leitor de Chat")
-        self.resize(1000, 700)
+        self.setMinimumSize(900, 560)
+        self.resize(1100, 760)
 
         centro = QWidget()
+        centro.setObjectName("pagina")
         caixa = QHBoxLayout(centro)
         caixa.setContentsMargins(0, 0, 0, 0)
         caixa.setSpacing(0)
         self.setCentralWidget(centro)
 
         lado = QWidget()
-        lado.setFixedWidth(190)
-        lado.setStyleSheet("background: #1b1c1f")
+        lado.setObjectName("lado")
+        lado.setAttribute(Qt.WA_StyledBackground)
+        lado.setFixedWidth(216)
         l = QVBoxLayout(lado)
-        l.setContentsMargins(0, 12, 0, 8)
-        titulo = QLabel("Leitor de Chat")
-        titulo.setStyleSheet("font-size: 17px; font-weight: bold; padding: 4px 14px 12px 14px")
-        l.addWidget(titulo)
+        l.setContentsMargins(0, 18, 0, 10)
+        l.setSpacing(14)
+        topo = QHBoxLayout()
+        topo.setContentsMargins(20, 0, 10, 0)
+        topo.setSpacing(10)
+        desenho = QLabel()
+        desenho.setPixmap(tema.icone_do_app().pixmap(QSize(30, 30), self.devicePixelRatioF()))
+        marca = QLabel("Leitor de Chat")
+        marca.setObjectName("marca")
+        topo.addWidget(desenho)
+        topo.addWidget(marca, 1)
+        l.addLayout(topo)
         self.menu = QListWidget()
         self.menu.setObjectName("nav")
+        self.menu.setIconSize(QSize(17, 17))
         self.menu.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         l.addWidget(self.menu, 1)
-        pasta = QLabel('<a href="pasta">Abrir a pasta do programa</a>')
-        pasta.setStyleSheet("padding: 6px 14px")
-        pasta.linkActivated.connect(lambda _: QDesktopServices.openUrl(QUrl.fromLocalFile(config.PASTA)))
-        l.addWidget(pasta)
+        pasta = tema.botao("Abrir a pasta do programa", "pasta", discreto=True,
+                           ao_clicar=lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(config.PASTA)))
+        l.addWidget(pasta, 0, Qt.AlignHCenter)
         caixa.addWidget(lado)
 
         self.telas = QStackedWidget()
@@ -52,16 +64,19 @@ class Janela(QMainWindow):
         self.ao_vivo = AoVivo(ponte, self)
         self.pedidos = Pedidos(ponte)
         self.configuracoes = Configuracoes(ponte, self)
-        for nome, tela in (("Ao vivo", self.ao_vivo), ("Pedidos", self.pedidos), ("Sons e presentes", Sons(ponte)),
-                           ("Comandos e atalhos", Comandos(ponte)), ("Configurações", self.configuracoes)):
-            self.menu.addItem(nome)
+        for nome, desenho, tela in (("Ao vivo", "ao_vivo", self.ao_vivo), ("Pedidos", "pedidos", self.pedidos),
+                                    ("Sons e presentes", "sons", Sons(ponte)),
+                                    ("Comandos e atalhos", "comandos", Comandos(ponte)),
+                                    ("Configurações", "configuracoes", self.configuracoes)):
+            self.menu.addItem(QListWidgetItem(tema.icone(desenho, tema.APAGADO, tema.ROSA_CLARO), "  " + nome))
             embrulho = QWidget()
             e = QVBoxLayout(embrulho)
-            e.setContentsMargins(12, 12, 12, 12)
+            e.setContentsMargins(26, 22, 14, 14)
             e.addWidget(tela)
             self.telas.addWidget(embrulho)
         self.menu.currentRowChanged.connect(self.telas.setCurrentIndex)
         self.menu.setCurrentRow(0)
+        tema.barra_escura(self)
 
         self.barra = QLabel()
         self.statusBar().addWidget(self.barra, 1)

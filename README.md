@@ -264,6 +264,7 @@ para `!mensagens`.
 | `!top` | As 3 pessoas que mais mandaram mensagem | `"top"` |
 | `!sons` | Lista os sons — veja [Sons](#sons) abaixo | `"sons"` |
 | `!ai` (ou o nome de qualquer som) | Toca o som — veja [Sons](#sons) abaixo | `"ai"` |
+| `!discord` (ou o nome de um comando seu) | O texto que você escreveu — veja [Comandos personalizados](#comandos-personalizados) abaixo | `"ligado": false` no comando |
 | `!np` (ou `!mapa`) | Mapa atual — veja a [seção 7](#7-osu-ao-vivo-tosu) | `"np"` |
 | `!pp` | PP do SS com os mods atuais — [seção 7](#7-osu-ao-vivo-tosu) | `"pp"` |
 | `!rank` | Seu rank global — [seção 7](#7-osu-ao-vivo-tosu) | `"rank"` |
@@ -281,6 +282,39 @@ são ignorados em silêncio. Você e os moderadores não têm esse limite.
 |---|---|---|
 | `espera_comando` | Segundos entre um comando e outro, por pessoa | `15` |
 | `prefixo` | O símbolo que marca um comando | `"!"` |
+
+### Comandos personalizados
+
+Você cria comandos que falam o que você quiser: alguém escreve `!discord` e a voz responde
+"Ana, o link do Discord está na bio!". Em **Comandos e atalhos**, na parte **Meus comandos**, clique em
+**Criar comando...**, escreva o nome e o que a voz fala e clique em **Salvar**. Vale na hora. O botão
+**Testar** fala o texto antes de salvar.
+
+No texto dá para usar:
+
+| No texto | Vira |
+|---|---|
+| `{nome}` | Quem usou o comando |
+| `{texto}` | O que a pessoa escreveu depois do comando |
+| `{contador}` | Quantas vezes o comando já foi usado. Continua de uma live para a outra, e dá para mudar o número em **Editar** |
+| `{sorteio:sim\|não\|talvez}` | Uma das opções, sorteada na hora |
+
+Exemplos:
+
+| Comando | O que a voz fala | Quem usa |
+|---|---|---|
+| `!mortes` | `Já morri {contador} vezes.` | Você e os mods (para o chat não mudar a conta) |
+| `!abraco` | `{nome} deu um abraço em {texto}!` | Todo mundo |
+| `!sorte` | `{nome}, {sorteio:hoje é seu dia\|melhor nem jogar\|talvez}.` | Todo mundo |
+
+- **Som:** o comando também pode tocar um dos [sons](#sons), antes da fala ou sozinho.
+- **Quem usa:** todo mundo, ou só você e os moderadores.
+- **No teclado:** funciona em [Atalhos de teclado](#atalhos-de-teclado), como qualquer comando. Bom para o `!mortes`.
+- **Ligar e desligar:** a chave ao lado do comando, ou `!desligar mortes` / `!ligar mortes` no chat.
+- **O nome** não pode ser o de um comando do programa nem o de um som, e tem até 20 letras. O texto, até 300.
+- A espera entre comandos vale para eles também. Se o texto tem `{texto}` e a pessoa escreve uma palavra
+  bloqueada, o comando é ignorado.
+- No `!mudo` a voz não responde, mas o contador continua contando.
 
 ### Sons
 
@@ -643,6 +677,7 @@ Todos ficam na mesma pasta do programa.
 | `apelidos.txt` | Apelidos usados pela voz. Pode editar à vontade. |
 | `pedidos.txt` | Fila de pedidos de mapas, atualizada na hora. |
 | `pedidos_por_presente.json` | Com o pedido por presente ligado: quantos pedidos cada pessoa ainda pode fazer, contando os que estão na fila. Apagar um nome dali (com o programa fechado) tira os pedidos dela. |
+| `contadores.json` | Os contadores dos seus comandos personalizados. |
 | `sons\` | Os arquivos dos sons. Qual comando toca cada um fica no `config.json`, em `sons`. |
 
 > Se a planilha estiver aberta no Excel, o programa não consegue salvar —
@@ -674,6 +709,7 @@ programa. Os comandos de chat que mudam uma configuração gravam no
 | Tempo anti-spam | `!espera N` | `"espera_comando": N` |
 | Tempo entre sons | `!esperasom N` | `"espera_som": N` |
 | Comandos de som, o volume e o ligado de cada um | tela **Sons e presentes** | `"sons": {"ai": {"arquivo": "ai.mp3", "volume": 100, "ligado": true}}` |
+| Comandos personalizados | tela **Comandos e atalhos** | `"meus_comandos": {"discord": {"texto": "O link está na bio!", "som": "", "so_mods": false, "ligado": true}}` |
 | Som de cada presente | tela **Sons e presentes** | `"presentes": {"Rose": "fah"}` |
 | Som a cada tantas curtidas | tela **Sons e presentes** | `"metas_curtidas": {"100": "ai"}` |
 | Tamanho das mensagens lidas | `!tamanho N` | `"tamanho_maximo": N` |

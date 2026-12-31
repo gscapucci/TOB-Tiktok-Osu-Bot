@@ -43,6 +43,8 @@ COMANDOS DO CHAT
   !top                   as 3 pessoas que mais mandaram mensagem
   !sons                  fala a lista de sons
   !ai                    toca o som ai (os sons ficam no config.json, em "sons")
+  !discord (exemplo)     os comandos que você criar, em Comandos e atalhos > Meus comandos:
+                         a voz fala o texto que você escreveu
   !np                   mapa do osu! que você está jogando (!mapa)
   !pp                    quanto PP o mapa vale com os mods atuais
   !rank                  seu rank global, PP e precisão
@@ -153,6 +155,12 @@ CONFIGURAÇÕES
                          Mais fácil: no programa, em Sons e presentes, clique em
                          Adicionar som (ele copia o arquivo e grava aqui).
                          Lá cada som também tem a caixinha de ligado e o volume.
+  meus_comandos          os comandos que você criou: o texto que a voz fala, um som ("" = nenhum),
+                         so_mods (true: só você e os mods) e ligado (true ou false).
+                         No texto: {nome}, {texto}, {contador} e {sorteio:sim|não|talvez}.
+                         ex.: "meus_comandos": {"mortes": {"texto": "Já morri {contador} vezes.",
+                                       "som": "", "so_mods": true, "ligado": true}}
+                         Mais fácil: em Comandos e atalhos, clique em Criar comando.
   presentes              qual som toca quando alguém manda cada presente na live: o nome do
                          presente (como aparece na janela) e o som, sem !.
                          ex.: "presentes": {"Rose": "fah", "Finger Heart": "zap"}
@@ -203,6 +211,7 @@ ARQUIVOS
                 copie para outra pasta a que quiser guardar
   tosu\logs\    logs do tosu; os de mais de 7 dias também são apagados ao abrir
   apelidos.txt  apelidos que a voz usa
+  contadores.json  os contadores dos comandos que você criou
   vozes\        as vozes do Piper e do Kokoro, se você usar (baixadas na primeira vez)
   sons\         os arquivos dos sons (qual comando toca cada um fica no config.json)
   pedidos.txt   fila de pedidos. Para mostrar na live: em Pedidos, clique em "Janela da fila"

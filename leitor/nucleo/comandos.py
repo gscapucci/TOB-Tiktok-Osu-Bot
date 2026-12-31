@@ -12,6 +12,7 @@ from leitor.nucleo import fala
 from leitor import jogos
 from leitor.jogos.base import Chamada
 from leitor.nucleo import pedidos
+from leitor.nucleo import personalizados
 from leitor.nucleo import registros
 
 
@@ -96,8 +97,8 @@ def comandos_mod() -> list:
 
 
 def todos_comandos() -> list:
-    """Os do núcleo e os do jogo escolhido."""
-    return ["comandos"] + comandos_publicos() + comandos_mod() + COMANDOS_DONO
+    """Os do núcleo, os do jogo escolhido e os personalizados."""
+    return ["comandos"] + comandos_publicos() + comandos_mod() + COMANDOS_DONO + personalizados.nomes()
 
 
 def apelidos_comando() -> dict:
@@ -134,7 +135,10 @@ def falado(cmd: str) -> str:
 
 
 def desativado(cmd: str) -> bool:
-    """Comando desligado em COMANDOS_DESATIVADOS, ou som com "ligado": false em SONS."""
+    """Comando desligado em COMANDOS_DESATIVADOS, ou som ou comando personalizado com "ligado": false."""
+    meu = personalizados.achar(cmd)
+    if meu:
+        return not meu["ligado"]
     if cmd in config.SONS:
         return not config.SONS[cmd]["ligado"]
     apelidos = apelidos_comando()
@@ -367,6 +371,10 @@ def tratar_comando(user, nome: str, texto: str, dono: str) -> bool:
             if alvo not in todos_comandos() and alvo not in config.SONS:
                 fala.falar(f"Use: exclamação {cmd} e o nome de um comando, sem a exclamação.")
                 return True
+            if personalizados.achar(alvo):
+                personalizados.ligar(alvo, cmd == "ligar")
+                fala.falar(f"Comando {alvo} {'ligado' if cmd == 'ligar' else 'desligado'}.")
+                return True
             if alvo in config.SONS:
                 config.mudar_config({"sons": {**config.SONS, alvo: {**config.SONS[alvo], "ligado": cmd == "ligar"}}})
                 fala.falar(f"Som {alvo} {'ligado' if cmd == 'ligar' else 'desligado'}.")
@@ -422,14 +430,18 @@ def tratar_comando(user, nome: str, texto: str, dono: str) -> bool:
 
     if cmd in comandos_mod() or cmd in COMANDOS_DONO:
         return True  # comando de moderação vindo de quem não pode: ignora calado
+    meu = personalizados.achar(cmd)
+    if meu and meu["so_mods"] and not eh_mod:
+        return True
 
     # --- comandos de todo mundo ---
     sons = efeitos.sons_disponiveis()
     publicos = comandos_publicos()
-    if cmd != "comandos" and cmd not in publicos and cmd not in sons:
+    if cmd != "comandos" and cmd not in publicos and cmd not in sons and not meu:
         return False
     agora = time.time()
-    if cmd in sons and not eh_mod and agora - efeitos.ultimo_som < config.ESPERA_SOM:
+    espera_som = not eh_mod and agora - efeitos.ultimo_som < config.ESPERA_SOM
+    if espera_som and (meu["som"] and not meu["texto"] if meu else cmd in sons):
         return True  # outro som tocou há pouco: ignora calado (e a pessoa não perde a vez dela)
     # cancelar o próprio pedido não espera nem conta como comando: quem errou o pedido corrige logo.
     # Não vira spam porque, para cancelar de novo, a pessoa precisa de outro !pedir, e esse espera.
@@ -440,12 +452,17 @@ def tratar_comando(user, nome: str, texto: str, dono: str) -> bool:
         if not eh_mod and agora - ultimo_comando.get(uid, 0) < config.ESPERA_COMANDO:
             return True  # anti-spam: ignora calado
         ultimo_comando[uid] = agora
-    # no mudo a voz fica calada, mas os pedidos não podem se perder
-    if fala.pausado and cmd not in ("pedir", "cancelar"):
+    # no mudo a voz fica calada, mas os pedidos (e os contadores dos comandos personalizados) não podem se perder
+    if fala.pausado and cmd not in ("pedir", "cancelar") and not meu:
         return True
     # no mudo, a resposta aparece só na janela
     dizer = (lambda frase: eventos.log(f"  (no mudo, não falei: {frase})")) if fala.pausado else fala.falar
 
+    if meu:  # com texto e som, na espera entre sons sai só o texto
+        if meu["som"] and not espera_som and not fala.pausado:
+            efeitos.ultimo_som = agora
+        personalizados.executar(cmd, nome, arg, not espera_som, dizer)
+        return True
     do_jogo = comando_do_jogo(cmd)
     if do_jogo:
         do_jogo.funcao(Chamada(nome, uid, arg, eh_mod, dizer))
@@ -458,7 +475,8 @@ def tratar_comando(user, nome: str, texto: str, dono: str) -> bool:
     if cmd == "comandos":
         # mods: "!comandos" = moderação, "!comandos chat" = os de todo mundo, "!comandos todos" = tudo
         qual = arg.lower() if eh_mod else ""
-        moderacao = comandos_mod() + (COMANDOS_DONO if eh_dono else [])
+        publicos = publicos + personalizados.nomes(so_mods=False)
+        moderacao = comandos_mod() + (COMANDOS_DONO if eh_dono else []) + personalizados.nomes(so_mods=True)
         if qual in ("todos", "tudo"):
             fala.falar(ajuda(publicos + moderacao, "Todos os comandos"))
         elif qual in ("chat", "publicos", "públicos"):

@@ -3,76 +3,52 @@
 import webbrowser
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (QAbstractItemView, QGroupBox, QHBoxLayout, QHeaderView, QLabel, QMessageBox,
-                               QPushButton, QScrollArea, QSplitter, QTableWidget, QTableWidgetItem, QVBoxLayout,
+from PySide6.QtWidgets import (QFrame, QGroupBox, QHBoxLayout, QLabel, QMessageBox, QTableWidgetItem, QVBoxLayout,
                                QWidget)
 
 from leitor import jogos
-from leitor.app.campos import Formulario
+from leitor.app import tema
+from leitor.app.campos import Formulario, linha, tela_que_rola
 from leitor.nucleo import config, esquema, eventos, pedidos
 
 
 class Pedidos(QWidget):
     def __init__(self, ponte):
         super().__init__()
-        caixa = QVBoxLayout(self)
-        divisao = QSplitter(Qt.Vertical)
-        caixa.addWidget(divisao)
+        caixa = tela_que_rola(self)
+        self.b_janela = tema.botao("Janela da fila", "janela", self.abrir_janela,
+                                   dica="Abre uma janelinha só com a fila. No TikTok LIVE Studio ou no OBS, adicione "
+                                        "uma \"Captura de janela\" dela para a fila aparecer na live.")
+        self.b_proximo = tema.botao("Próximo", "pular", pedidos.proximo_pedido, principal=True,
+                                    dica="Tira o primeiro da fila e atende (como o !proximo).")
+        caixa.addLayout(tema.cabecalho("Pedidos", "O que o chat pediu, na ordem de chegada.",
+                                       self.b_janela, self.b_proximo))
 
-        cima = QWidget()
-        c = QVBoxLayout(cima)
-        c.setContentsMargins(0, 0, 0, 0)
+        c = tema.cartao()
+        dentro = QVBoxLayout(c)
+        dentro.setContentsMargins(16, 14, 16, 12)
+        dentro.setSpacing(10)
         self.resumo = QLabel()
-        self.resumo.setStyleSheet("font-size: 15px")
-        c.addWidget(self.resumo)
-
-        botoes = QHBoxLayout()
-        self.b_proximo = QPushButton("Próximo")
-        self.b_proximo.setProperty("principal", True)
-        self.b_proximo.setToolTip("Tira o primeiro da fila e atende (como o !proximo).")
-        self.b_proximo.clicked.connect(lambda: pedidos.proximo_pedido())
-        self.b_remover = QPushButton("Remover")
-        self.b_remover.setToolTip("Tira da fila o pedido escolhido, sem atender. "
-                                  "Num pedido pago com presente, a pessoa pode pedir de novo.")
-        self.b_remover.clicked.connect(self.remover)
-        self.b_abrir = QPushButton()
-        self.b_abrir.clicked.connect(lambda: pedidos.abrir_ou_fechar(not pedidos.pedidos_abertos))
-        b_zerar = QPushButton("Zerar a fila")
-        b_zerar.clicked.connect(self.zerar)
-        b_janela = QPushButton("Janela da fila")
-        b_janela.setToolTip("Abre uma janelinha só com a fila. No TikTok LIVE Studio ou no OBS, adicione uma "
-                            "\"Captura de janela\" dela para a fila aparecer na live.")
-        b_janela.clicked.connect(self.abrir_janela)
-        for b in (self.b_proximo, self.b_remover, self.b_abrir, b_zerar, b_janela):
-            botoes.addWidget(b)
-        botoes.addStretch(1)
-        c.addLayout(botoes)
-
-        self.tabela = QTableWidget(0, 5)
-        self.tabela.setHorizontalHeaderLabels(["#", "Quem", "Pedido", "Link", ""])
-        self.tabela.verticalHeader().hide()
-        self.tabela.setSelectionBehavior(QAbstractItemView.SelectRows)
-        self.tabela.setSelectionMode(QAbstractItemView.SingleSelection)
-        self.tabela.setEditTriggers(QAbstractItemView.NoEditTriggers)
-        cab = self.tabela.horizontalHeader()
-        cab.setSectionResizeMode(0, QHeaderView.ResizeToContents)
-        cab.setSectionResizeMode(1, QHeaderView.ResizeToContents)
-        cab.setSectionResizeMode(2, QHeaderView.Stretch)
-        cab.setSectionResizeMode(3, QHeaderView.ResizeToContents)
-        cab.setSectionResizeMode(4, QHeaderView.ResizeToContents)
+        self.resumo.setWordWrap(True)
+        self.resumo.setStyleSheet("font-size: 14px")
+        self.b_remover = tema.botao("Remover", "menos", self.remover,
+                                    dica="Tira da fila o pedido escolhido, sem atender. "
+                                         "Num pedido pago com presente, a pessoa pode pedir de novo.")
+        self.b_abrir = tema.botao("", "cadeado", lambda: pedidos.abrir_ou_fechar(not pedidos.pedidos_abertos))
+        self.b_zerar = tema.botao("Zerar a fila", "apagar", self.zerar)
+        dentro.addWidget(self.resumo)
+        dentro.addLayout(linha(self.b_remover, self.b_abrir, self.b_zerar))
+        self.tabela = tema.Tabela(["#", "Quem", "Pedido", "Link", ""], esticar=2, maximo=8, escolher=True)
         self.tabela.cellDoubleClicked.connect(self.abrir_link)
-        c.addWidget(self.tabela)
-        divisao.addWidget(cima)
+        dentro.addWidget(self.tabela)
+        caixa.addWidget(c)
 
-        rolagem = QScrollArea()
-        rolagem.setWidgetResizable(True)
         grupo = QGroupBox("Opções dos pedidos")
         g = QVBoxLayout(grupo)
         self.form = Formulario([c for c in esquema.CAMPOS if c.secao == esquema.PEDIDOS])
         g.addWidget(self.form)
-        rolagem.setWidget(grupo)
-        divisao.addWidget(rolagem)
-        divisao.setSizes([420, 260])
+        caixa.addWidget(grupo)
+        caixa.addStretch(1)
 
         self.janela_fila = None
         ponte.pedidos.connect(self.atualizar)
@@ -87,6 +63,7 @@ class Pedidos(QWidget):
     def atualizar(self):
         fila = list(pedidos.pedidos)
         jogo = jogos.atual()
+        self.tabela.vazia = f"Nenhum {jogo.item[0]} na fila. O chat pede com {config.PREFIXO}pedir."
         self.tabela.setRowCount(len(fila))
         for i, p in enumerate(fila):
             celulas = [str(i + 1), p["nome"] + (f"  (@{p['uid']})" if p["uid"] != p["nome"].lower() else ""),
@@ -102,10 +79,11 @@ class Pedidos(QWidget):
         self.b_abrir.setToolTip("Com os pedidos fechados, o !pedir é recusado (como o !fecharpedidos).")
         self.b_proximo.setEnabled(bool(fila))
         self.b_remover.setEnabled(bool(fila))
+        self.b_zerar.setEnabled(bool(fila))
         partes = [f"<b>{len(fila)}</b> {jogo.item[0] if len(fila) == 1 else jogo.item[1]} na fila "
                   f"(máximo {config.PEDIDOS_MAXIMOS})",
-                  "pedidos <b style='color:#7bd389'>abertos</b>" if aberta else
-                  "pedidos <b style='color:#ff8a80'>fechados</b>"]
+                  f"pedidos <b style='color:{tema.VERDE}'>abertos</b>" if aberta else
+                  f"pedidos <b style='color:{tema.VERMELHO}'>fechados</b>"]
         if not pedidos.fila_ligada():
             partes.append("fila desligada: cada pedido vai direto para " + jogo.destino_direto)
         if config.PEDIR_COM_PRESENTE:
@@ -152,37 +130,65 @@ class JanelaDaFila(QWidget):
 
     def __init__(self):
         super().__init__(None, Qt.Window)
+        self.setObjectName("fila")
         self.setWindowTitle("Fila de pedidos")
-        self.resize(420, 360)
-        self.setStyleSheet("background: #111216; color: white;")
+        self.resize(440, 520)
+        self.setAttribute(Qt.WA_StyledBackground)
+        self.setStyleSheet(f"""
+            QWidget#fila {{ background: {tema.LADO}; }}
+            QLabel#nome_fila {{ font-size: 24px; font-weight: 700; color: white; }}
+            QLabel#como {{ font-size: 15px; font-weight: 600; color: white; background: {tema.ROSA};
+                           border-radius: 13px; padding: 4px 12px; }}
+            QFrame#pedido {{ background: {tema.CARTAO}; border-radius: 10px; }}
+            QLabel#numero {{ font-size: 19px; font-weight: 700; color: {tema.ROSA_CLARO}; }}
+            QLabel#texto {{ font-size: 17px; color: {tema.TEXTO}; }}
+            QLabel#resto {{ font-size: 16px; color: {tema.APAGADO}; }}""")
         caixa = QVBoxLayout(self)
-        self.titulo = QLabel()
-        self.titulo.setStyleSheet("font-size: 22px; font-weight: bold; color: #8fb8e8")
-        self.lista = QLabel()
-        self.lista.setStyleSheet("font-size: 19px")
-        self.lista.setAlignment(Qt.AlignTop | Qt.AlignLeft)
-        self.lista.setWordWrap(True)
-        caixa.addWidget(self.titulo)
-        caixa.addWidget(self.lista, 1)
+        caixa.setContentsMargins(16, 14, 16, 14)
+        caixa.setSpacing(8)
+        self.titulo, self.como, self.resto = QLabel(), QLabel(), QLabel()
+        self.titulo.setObjectName("nome_fila")
+        self.como.setObjectName("como")
+        self.resto.setObjectName("resto")
+        topo = QHBoxLayout()
+        topo.addWidget(self.titulo, 1)
+        topo.addWidget(self.como)
+        caixa.addLayout(topo)
+        self.linhas = []
+        for i in range(self.MOSTRAR):
+            quadro = QFrame()
+            quadro.setObjectName("pedido")
+            l = QHBoxLayout(quadro)
+            l.setContentsMargins(12, 7, 12, 7)
+            l.setSpacing(12)
+            numero, texto = QLabel(str(i + 1)), QLabel()
+            numero.setObjectName("numero")
+            texto.setObjectName("texto")
+            texto.setWordWrap(True)
+            l.addWidget(numero, 0, Qt.AlignTop)
+            l.addWidget(texto, 1)
+            caixa.addWidget(quadro)
+            self.linhas.append((quadro, texto))
+        caixa.addWidget(self.resto)
+        caixa.addStretch(1)
+        tema.barra_escura(self)
 
     def atualizar(self):
         fila = list(pedidos.pedidos)
-        jogo = jogos.atual()
-        prefixo = config.PREFIXO
-        if not pedidos.pedidos_abertos:
-            self.titulo.setText("Pedidos fechados")
-        else:
-            self.titulo.setText(f"Fila ({len(fila)}) · {prefixo}pedir")
-        linhas = []
-        for i, p in enumerate(fila[:self.MOSTRAR], 1):
-            texto = p.get("titulo") or p["texto"]
-            if len(texto) > 60:
-                texto = texto[:57] + "..."
-            linhas.append(f"{i}. <b>{_esc(p['nome'])}</b> — {_esc(texto)}")
-        if len(fila) > self.MOSTRAR:
-            linhas.append(f"<span style='color:#9a9ca3'>e mais {len(fila) - self.MOSTRAR}</span>")
-        self.lista.setText("<br>".join(linhas) or f"<span style='color:#9a9ca3'>Nenhum {jogo.item[0]} na fila"
-                                                    "</span>")
+        self.titulo.setText(f"Fila ({len(fila)})" if pedidos.pedidos_abertos else "Pedidos fechados")
+        self.como.setText(f"{config.PREFIXO}pedir")
+        self.como.setVisible(pedidos.pedidos_abertos)
+        for i, (quadro, rotulo) in enumerate(self.linhas):
+            quadro.setVisible(i < len(fila))
+            if i < len(fila):
+                texto = fila[i].get("titulo") or fila[i]["texto"]
+                if len(texto) > 60:
+                    texto = texto[:57] + "..."
+                rotulo.setText(f"<b>{_esc(fila[i]['nome'])}</b><br>"
+                               f"<span style='color:{tema.APAGADO}'>{_esc(texto)}</span>")
+        sobra = len(fila) - self.MOSTRAR
+        self.resto.setText(f"e mais {sobra}" if sobra > 0 else "" if fila else
+                           f"Nenhum {jogos.atual().item[0]} na fila")
 
 
 def _esc(texto: str) -> str:

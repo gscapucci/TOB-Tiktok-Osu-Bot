@@ -3,47 +3,28 @@
 import os
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QFileDialog, QGroupBox, QHBoxLayout,
-                               QHeaderView, QInputDialog, QLabel, QLineEdit, QMessageBox, QPushButton,
-                               QScrollArea, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QFileDialog, QGroupBox, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QMessageBox,
+                               QTableWidgetItem, QVBoxLayout, QWidget)
 
-from leitor.app.campos import Formulario, Lista, Numero, explicacao
+from leitor.app import tema
+from leitor.app.campos import Formulario, Lista, Numero, explicacao, tela_que_rola
 from leitor.nucleo import config, efeitos, esquema, eventos
-
-
-def tabela(colunas, esticar=0) -> QTableWidget:
-    t = QTableWidget(0, len(colunas))
-    t.setHorizontalHeaderLabels(colunas)
-    t.verticalHeader().hide()
-    t.setSelectionMode(QAbstractItemView.NoSelection)
-    t.setEditTriggers(QAbstractItemView.NoEditTriggers)
-    cab = t.horizontalHeader()
-    for i in range(len(colunas)):
-        cab.setSectionResizeMode(i, QHeaderView.Stretch if i == esticar else QHeaderView.ResizeToContents)
-    t.setMinimumHeight(160)
-    return t
 
 
 class Sons(QWidget):
     def __init__(self, ponte):
         super().__init__()
-        fora = QVBoxLayout(self)
-        fora.setContentsMargins(0, 0, 0, 0)
-        rolagem = QScrollArea()
-        rolagem.setWidgetResizable(True)
-        fora.addWidget(rolagem)
-        dentro = QWidget()
-        caixa = QVBoxLayout(dentro)
-        rolagem.setWidget(dentro)
+        caixa = tela_que_rola(self)
+        caixa.addLayout(tema.cabecalho("Sons e presentes", "Sons que o chat toca com comandos, presentes e curtidas."))
 
         # --- sons
         grupo = QGroupBox("Sons")
         g = QVBoxLayout(grupo)
         g.addWidget(explicacao("Cada som vira um comando: quem escreve !ai no chat toca o som ai. "
                                "Use arquivos .mp3 ou .wav de até 5 MB (eles são copiados para a pasta sons)."))
-        self.t_sons = tabela(["Comando", "Arquivo", "Volume", "Ligado", "", ""], esticar=1)
+        self.t_sons = tema.Tabela(["Comando", "Arquivo", "Volume", "Ligado", "", ""], esticar=1, vazia="Nenhum som ainda.")
         g.addWidget(self.t_sons)
-        b = QPushButton("Adicionar som...")
+        b = tema.botao("Adicionar som...", "mais", principal=True)
         b.clicked.connect(self.adicionar_som)
         self.faltando = QLabel()
         self.faltando.setProperty("estado", "erro")
@@ -59,7 +40,7 @@ class Sons(QWidget):
         g = QVBoxLayout(grupo)
         g.addWidget(explicacao("Um presente da live toca um dos sons. O nome é o que aparece no chat da tela Ao "
                                "vivo quando o presente chega (ex.: Rose). Na Twitch: Bits, Sub e Sub de presente."))
-        self.t_presentes = tabela(["Presente", "Som", "", ""])
+        self.t_presentes = tema.Tabela(["Presente", "Som", "", ""], vazia="Nenhum presente com som ainda.")
         g.addWidget(self.t_presentes)
         novo = QHBoxLayout()
         self.novo_presente = Lista()
@@ -67,7 +48,7 @@ class Sons(QWidget):
         self.novo_presente.lineEdit().setPlaceholderText("Nome do presente")
         self.novo_presente.setMinimumWidth(200)
         self.som_presente = Lista()
-        b = QPushButton("Adicionar")
+        b = tema.botao("Adicionar", "mais")
         b.clicked.connect(self.adicionar_presente)
         for w in (self.novo_presente, self.som_presente, b):
             novo.addWidget(w)
@@ -80,7 +61,7 @@ class Sons(QWidget):
         g = QVBoxLayout(grupo)
         g.addWidget(explicacao("A cada tantas curtidas na live, toca um som. Ex.: 1000 toca quando a live chega a "
                                "1.000, 2.000, 3.000 curtidas..."))
-        self.t_metas = tabela(["A cada", "Som", "", ""])
+        self.t_metas = tema.Tabela(["A cada", "Som", "", ""], vazia="Nenhuma meta ainda.")
         g.addWidget(self.t_metas)
         novo = QHBoxLayout()
         self.nova_meta = Numero()
@@ -88,7 +69,7 @@ class Sons(QWidget):
         self.nova_meta.setValue(1000)
         self.nova_meta.setSuffix(" curtidas")
         self.som_meta = Lista()
-        b = QPushButton("Adicionar")
+        b = tema.botao("Adicionar", "mais")
         b.clicked.connect(self.adicionar_meta)
         for w in (self.nova_meta, self.som_meta, b):
             novo.addWidget(w)
@@ -111,7 +92,8 @@ class Sons(QWidget):
         return True
 
     def botao(self, texto, funcao, *args):
-        b = QPushButton(texto)
+        tirar = texto == "Tirar"
+        b = tema.botao(texto, "apagar" if tirar else "tocar", discreto=tirar)
         b.clicked.connect(lambda: self.fazer(funcao, *args))
         return b
 
@@ -130,15 +112,15 @@ class Sons(QWidget):
             volume.setSuffix("%")
             volume.editingFinished.connect(lambda n=nome, v=volume: v.value() != config.SONS.get(n, {}).get("volume")
                                            and self.fazer(efeitos.mudar_som, n, v.value()))
-            self.t_sons.setCellWidget(i, 2, volume)
-            ligado = QCheckBox()
+            self.t_sons.setCellWidget(i, 2, tema.celula(volume))
+            ligado = tema.Chave()
             ligado.setChecked(som["ligado"])
             ligado.toggled.connect(lambda v, n=nome: self.fazer(efeitos.mudar_som, n, None, v))
-            self.t_sons.setCellWidget(i, 3, ligado)
-            self.t_sons.setCellWidget(i, 4, self.botao("Tocar", efeitos.tocar, nome))
-            apagar = QPushButton("Apagar")
+            self.t_sons.setCellWidget(i, 3, tema.celula(ligado))
+            self.t_sons.setCellWidget(i, 4, tema.celula(self.botao("Tocar", efeitos.tocar, nome)))
+            apagar = tema.botao("Apagar", "apagar", discreto=True)
             apagar.clicked.connect(lambda _=False, n=nome: self.apagar_som(n))
-            self.t_sons.setCellWidget(i, 5, apagar)
+            self.t_sons.setCellWidget(i, 5, tema.celula(apagar))
         faltando = efeitos.sons_configurados()[1]
         self.faltando.setText("Sem arquivo: " + "; ".join(faltando) if faltando else "")
         self.faltando.setVisible(bool(faltando))
@@ -155,9 +137,9 @@ class Sons(QWidget):
             escolha.setCurrentIndex(escolha.findData(som))
             escolha.activated.connect(lambda j, pr=presente, e=escolha:
                                       self.fazer(efeitos.mudar_presente, pr, e.itemData(j)))
-            self.t_presentes.setCellWidget(i, 1, escolha)
-            self.t_presentes.setCellWidget(i, 2, self.botao("Testar", efeitos.tocar, som))
-            self.t_presentes.setCellWidget(i, 3, self.botao("Tirar", efeitos.tirar_presente, presente))
+            self.t_presentes.setCellWidget(i, 1, tema.celula(escolha))
+            self.t_presentes.setCellWidget(i, 2, tema.celula(self.botao("Testar", efeitos.tocar, som)))
+            self.t_presentes.setCellWidget(i, 3, tema.celula(self.botao("Tirar", efeitos.tirar_presente, presente)))
         vistos = [x for x in reversed(efeitos.presentes_vistos) if not efeitos.presente_configurado(x)]
         texto = self.novo_presente.currentText()
         self.novo_presente.clear()
@@ -174,9 +156,9 @@ class Sons(QWidget):
                 escolha.addItem(f"{p}{som} (apagado)", som)
             escolha.setCurrentIndex(escolha.findData(som))
             escolha.activated.connect(lambda j, m=meta, e=escolha: self.fazer(efeitos.mudar_meta, m, e.itemData(j)))
-            self.t_metas.setCellWidget(i, 1, escolha)
-            self.t_metas.setCellWidget(i, 2, self.botao("Testar", efeitos.tocar, som))
-            self.t_metas.setCellWidget(i, 3, self.botao("Tirar", efeitos.tirar_meta, meta))
+            self.t_metas.setCellWidget(i, 1, tema.celula(escolha))
+            self.t_metas.setCellWidget(i, 2, tema.celula(self.botao("Testar", efeitos.tocar, som)))
+            self.t_metas.setCellWidget(i, 3, tema.celula(self.botao("Tirar", efeitos.tirar_meta, meta)))
 
         for escolha in (self.som_presente, self.som_meta):
             atual = escolha.currentData()
