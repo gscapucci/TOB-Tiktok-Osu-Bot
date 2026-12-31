@@ -189,9 +189,29 @@ def fechar_tosu():
     tosu_aberto = None
 
 
+def preparar_tosu(pasta: str):
+    """Passa a opção "abrir_painel_tosu" para o tosu.env, que o tosu lê quando abre. O resto do arquivo
+    fica como está; o que falta nele (ou o arquivo todo, na primeira vez) o tosu completa."""
+    arquivo = os.path.join(pasta, "tosu.env")
+    linha = f"OPEN_DASHBOARD_ON_STARTUP={'true' if MODULO.opcao('abrir_painel_tosu') else 'false'}"
+    try:
+        texto = ""
+        if os.path.exists(arquivo):
+            with open(arquivo, encoding="utf-8", newline="") as f:
+                texto = f.read()
+        novo, achou = re.subn(r"(?m)^OPEN_DASHBOARD_ON_STARTUP=[^\r\n]*", linha, texto)
+        if not achou:
+            novo = f"{linha}\n{texto}"
+        if novo != texto:
+            with open(arquivo, "w", encoding="utf-8", newline="") as f:
+                f.write(novo)
+    except (OSError, ValueError) as e:  # ValueError: o arquivo não está em UTF-8
+        eventos.log(f"[não consegui mudar o tosu.env ({e}): o painel do tosu pode abrir no navegador]")
+
+
 def abrir_tosu():
-    """Abre o tosu\\tosu.exe, se ele estiver na pasta e ainda não estiver aberto."""
-    exe = os.path.join(config.PASTA, "tosu", "tosu.exe")
+    """Abre o tosu\\tosu.exe em segundo plano, se ele estiver na pasta e ainda não estiver aberto."""
+    exe = os.path.join(config.pasta_tosu(), "tosu.exe")
     if not os.path.exists(exe):
         eventos.log("[tosu não encontrado na pasta tosu: os comandos do osu! não vão responder]")
         return
@@ -205,10 +225,13 @@ def abrir_tosu():
     if "tosu.exe" in lista.lower():
         return  # já está aberto (por você ou por outra vez que o programa abriu)
     try:
-        # janela própria: o Ctrl+C daqui não fecha o tosu, e o que ele escreve não se mistura com o chat
+        # sem janela, para ninguém fechar sem querer no meio da live. O que ele escreve fica no tosu\logs
         global tosu_aberto
-        tosu_aberto = subprocess.Popen([exe], cwd=os.path.dirname(exe), creationflags=subprocess.CREATE_NEW_CONSOLE)
-        eventos.log("[tosu aberto]")
+        preparar_tosu(os.path.dirname(exe))
+        tosu_aberto = subprocess.Popen([exe], cwd=os.path.dirname(exe), creationflags=subprocess.CREATE_NO_WINDOW,
+                                       stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                       stderr=subprocess.DEVNULL)
+        eventos.log("[tosu aberto em segundo plano]")
     except OSError as e:
         eventos.log(f"*** Não consegui abrir o tosu ({e}). Abra o tosu\\tosu.exe na mão.")
 
@@ -348,6 +371,9 @@ class Osu(ModuloJogo):
               "Fala quando você bate o maior PP desta live. No chat: !avisos recorde."),
         Opcao("tosu_url", "http://127.0.0.1:24050/json/v2", "Endereço do tosu",
               "De onde o programa lê os dados do osu! (!np, !pp, !rank, avisos). Só mude se tiver mudado no tosu."),
+        Opcao("abrir_painel_tosu", False, "Abrir o painel do tosu no navegador",
+              "Quando o programa abre o tosu, abre também a página dele no navegador. Vale da próxima vez que o "
+              "programa abrir."),
         Opcao("osu_usuario", "", "Seu nome no osu!",
               "Com ele e a senha de IRC, o !proximo manda o pedido no seu chat do osu!."),
         Opcao("osu_irc_senha", "", "Senha de IRC do osu!",
@@ -388,7 +414,11 @@ class Osu(ModuloJogo):
         abrir_pedido(pedido, navegador)
 
     def status(self) -> str:
-        return "tosu conectado" if osu else "tosu fechado (ou o osu! não está aberto)"
+        if osu:
+            return "tosu conectado"
+        if not os.path.exists(os.path.join(config.pasta_tosu(), "tosu.exe")):
+            return "tosu não encontrado na pasta tosu"
+        return "tosu fechado (ou o osu! não está aberto)"
 
 
 MODULO = Osu()

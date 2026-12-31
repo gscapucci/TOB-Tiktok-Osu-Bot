@@ -8,6 +8,7 @@ Rodar:
 import os
 import subprocess
 import sys
+import tempfile
 import threading
 import unittest
 from unittest import mock
@@ -210,6 +211,46 @@ class TestMensagens(unittest.TestCase):
 
 
 class TestOsu(unittest.TestCase):
+    def test_pasta_do_tosu(self):
+        dist = os.path.join("C:\\", "projeto", "dist")
+        ao_lado, de_cima = os.path.join(dist, "tosu"), os.path.join("C:\\", "projeto", "tosu")
+
+        def pasta(programa, *existem):
+            exes = {os.path.join(p, "tosu.exe") for p in existem}
+            with mock.patch.object(config, "PASTA", programa), mock.patch("os.path.exists", exes.__contains__):
+                return config.pasta_tosu()
+        self.assertEqual(pasta(dist, ao_lado, de_cima), ao_lado)
+        self.assertEqual(pasta(dist, de_cima), de_cima)
+        self.assertEqual(pasta(dist), ao_lado)
+        # fora da dist não procura na pasta de cima
+        outra = os.path.join("C:\\", "projeto", "outra")
+        self.assertEqual(pasta(outra, de_cima), os.path.join(outra, "tosu"))
+
+    def test_painel_do_tosu(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            env = os.path.join(pasta, "tosu.env")
+
+            def preparar(ligado):
+                with mock.patch.object(config, "JOGOS", {"osu": {"abrir_painel_tosu": ligado}}):
+                    osu.preparar_tosu(pasta)
+                with open(env, "rb") as f:
+                    return f.read()
+            self.assertIs(osu.MODULO.padroes()["abrir_painel_tosu"], False)
+            self.assertEqual(preparar(False), b"OPEN_DASHBOARD_ON_STARTUP=false\n")
+            # só muda a linha do painel
+            with open(env, "wb") as f:
+                f.write(b"A=1\r\nOPEN_DASHBOARD_ON_STARTUP=true\r\nSERVER_PORT=24051\r\n")
+            self.assertEqual(preparar(False), b"A=1\r\nOPEN_DASHBOARD_ON_STARTUP=false\r\nSERVER_PORT=24051\r\n")
+            self.assertEqual(preparar(True), b"A=1\r\nOPEN_DASHBOARD_ON_STARTUP=true\r\nSERVER_PORT=24051\r\n")
+
+    def test_status_do_tosu(self):
+        with mock.patch.object(osu, "osu", None), mock.patch("os.path.exists", return_value=False):
+            self.assertIn("não encontrado", osu.MODULO.status())
+        with mock.patch.object(osu, "osu", None), mock.patch("os.path.exists", return_value=True):
+            self.assertIn("fechado", osu.MODULO.status())
+        with mock.patch.object(osu, "osu", {"state": {}}), mock.patch("os.path.exists", return_value=False):
+            self.assertEqual(osu.MODULO.status(), "tosu conectado")
+
     def test_link_do_pedido_com_link(self):
         self.assertEqual(osu.link_do_pedido("toca esse osu.ppy.sh/beatmapsets/123"),
                          "https://osu.ppy.sh/beatmapsets/123")

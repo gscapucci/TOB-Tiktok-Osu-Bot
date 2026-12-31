@@ -225,7 +225,7 @@ s += [PageBreak(), p("3. Passo a passo de cada live", h1),
       p("Siga estes passos sempre que for fazer live.", sub)]
 s.append(passos([
     ("Abra o LeitorChat.exe", "Ele conecta sozinho na live que ficou guardada. Com o osu! escolhido em Configurações, ele "
-                              "também abre o <b>tosu</b>, numa janela separada: deixe ela aberta durante a live."),
+                              "também abre o <b>tosu</b>, em segundo plano, sem janela."),
     ("Abra o jogo", "Antes ou depois do programa, tanto faz. No osu!, pode ser o stable ou o lazer."),
     ("Comece a live", "No TikTok, na Twitch ou no YouTube. Pode ser antes ou depois de abrir o programa: se a live ainda não começou, "
                       "ele espera e conecta sozinho."),
@@ -865,6 +865,8 @@ s.append(opcoes([
     ("avisar_recorde", "<b>true</b>: a voz anuncia quando você bate o recorde de PP da live."),
     ("tosu_url", "Endereço onde o app busca os dados do tosu: <b>http://127.0.0.1:24050/json/v2</b>. "
                  "Só mude se você trocou a porta nas configurações do tosu."),
+    ("abrir_painel_tosu", "<b>true</b>: abre o painel do tosu no navegador quando o programa abre o tosu. "
+                          "Vale da próxima vez que o programa abrir."),
     ("osu_usuario", "Seu nome no osu!. Com ele e a senha de IRC, o !proximo manda o pedido no seu chat "
                     "do osu! (seção 6)."),
     ("osu_irc_senha", "A senha de IRC do osu! (Configurações, Legacy API, no site). <b>Não é</b> a senha "
@@ -944,7 +946,8 @@ s.append(tabela(["Problema", "Solução"], [
                                                          "Corrija em Configurações e use <b>Testar a voz</b>."],
     [f"{cmd('!np')} e {cmd('!pp')} não fazem nada", "Escolha <b>osu!</b> em Configurações, na parte Jogo."],
     [f"{cmd('!np')}, {cmd('!pp')} ou {cmd('!rank')} respondem “Não consegui ver o osu agora”",
-     "Veja se a janela do tosu está aberta (se não, abra o <b>tosu\\tosu.exe</b>) e confira em http://127.0.0.1:24050."],
+     "Veja se o osu! está aberto e se http://127.0.0.1:24050 abre no navegador. Se não abrir, o tosu está fechado (ele roda sem janela): "
+     "abra o <b>tosu\\tosu.exe</b> ou reinicie o programa."],
     ["Aparece “tosu não encontrado na pasta tosu”", "Falta o <b>tosu.exe</b> dentro da pasta <b>tosu</b>, "
      "ao lado do LeitorChat.exe. Extraia o zip de novo. O chat funciona; só os comandos do osu! não respondem."],
     ["Aparece “o relógio do computador está X minutos adiantado” (ou atrasado)",

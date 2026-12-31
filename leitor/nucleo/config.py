@@ -108,16 +108,30 @@ JOGO = "nenhum"
 #   tosu_url        endereço do tosu, que lê os dados do osu! (precisa estar aberto junto com o jogo)
 #   avisar_mapa     falar "Agora: Artista - Música" quando você começa a jogar um mapa novo
 #   avisar_recorde  falar quando você bate o recorde de PP da live
+#   abrir_painel_tosu  abrir a página do tosu no navegador quando o programa abre o tosu
 #   osu_usuario e osu_irc_senha: com os dois, o !proximo manda o pedido no seu chat do osu! em vez de abrir o
 #                   navegador. A senha NÃO é a da conta: é a de IRC, em osu.ppy.sh > Configurações > Legacy API.
 JOGOS = {"osu": {"avisar_mapa": True, "avisar_recorde": True, "tosu_url": "http://127.0.0.1:24050/json/v2",
-                 "osu_usuario": "", "osu_irc_senha": ""}}
+                 "abrir_painel_tosu": False, "osu_usuario": "", "osu_irc_senha": ""}}
 
 # ---------------- Registro de quem entrou / mensagens ----------------
 # Pasta do programa: a do .exe quando empacotado, senão a que tem o leitor_chat.py e a pasta leitor
 PASTA = os.path.dirname(sys.executable if getattr(sys, "frozen", False) else
                         os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # leitor\nucleo\ -> a pasta
 PASTA_REGISTROS = os.path.join(PASTA, "registros")
+
+
+def pasta_tosu() -> str:
+    """A pasta tosu ao lado do programa. O .exe recém-gerado roda de dentro da dist, sem o tosu ao
+    lado: nesse caso vale a da pasta de cima (a do projeto)."""
+    pasta = os.path.join(PASTA, "tosu")
+    if os.path.basename(PASTA).lower() == "dist" and not os.path.exists(os.path.join(pasta, "tosu.exe")):
+        de_cima = os.path.join(os.path.dirname(PASTA), "tosu")
+        if os.path.exists(os.path.join(de_cima, "tosu.exe")):
+            return de_cima
+    return pasta
+
+
 ARQUIVO_CONFIG = os.path.join(PASTA, "config.json")
 PASTA_SONS = os.path.join(PASTA, "sons")  # onde ficam os arquivos dos SONS (o app copia para cá)
 

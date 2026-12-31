@@ -13,7 +13,7 @@ COMO USAR EM CADA LIVE
   1. Abra o osu!
   2. Abra o LeitorChat.exe. Na primeira vez ele pergunta o seu usuário do TikTok (sem o @),
      os canais da Twitch e do YouTube e o jogo. Fica guardado: das próximas vezes ele conecta sozinho.
-     (com o osu! escolhido, ele abre o tosu sozinho, numa janela separada)
+     (com o osu! escolhido, ele abre o tosu sozinho, em segundo plano, sem janela)
   3. Comece a live no TikTok (antes ou depois de abrir o programa, tanto faz)
 
   Se a live ainda não começou, o programa espera e conecta sozinho.
@@ -192,6 +192,7 @@ CONFIGURAÇÕES
                          Vale qualquer comando ou som. O jogo não recebe essas teclas.
   comandos_desativados   comandos desligados, sem o !. ex.: ["copiar", "top"]
   tosu_url               endereço do tosu; normalmente não precisa mudar
+  abrir_painel_tosu      true: abre a página do tosu no navegador junto com ele (vem false)
   avisar_mapa            true: fala "Agora: Artista - Música" quando você começa um mapa novo
   avisar_recorde         true: fala quando você bate o recorde de PP da live
   osu_usuario            seu nome no osu! (para o !proximo mandar o pedido no seu chat do osu!)

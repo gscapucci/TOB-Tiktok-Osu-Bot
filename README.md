@@ -30,8 +30,9 @@ e se conecta ao osu! (via tosu) para falar sobre o mapa, o PP e o seu perfil.
 O menu do lado esquerdo tem cinco telas: **Ao vivo** (conexões, chat e modo de teste), **Pedidos**, **Sons e
 presentes**, **Comandos e atalhos** e **Configurações**. Só um Leitor de Chat pode ficar aberto por vez.
 
-O programa abre o **tosu** (`tosu\tosu.exe`) sozinho, numa janela separada, se ele ainda
-não estiver aberto, e fecha ele junto no final (se foi o programa que abriu).
+O programa abre o **tosu** (`tosu\tosu.exe`) sozinho, em segundo plano (sem janela), se ele ainda
+não estiver aberto, e fecha ele junto no final (se foi o programa que abriu). O painel do tosu não abre no navegador; se quiser que
+abra, ligue **Abrir o painel do tosu no navegador** em **Configurações**, na parte Jogo.
 
 > Se a live ainda não começou, o programa espera e conecta sozinho quando ela começar.
 > Se a conexão cair no meio da live, ele avisa pela voz e volta sozinho
@@ -678,6 +679,7 @@ músicas, o próximo `!pp` já usa os novos.
 | Configuração | O que faz | Padrão |
 |---|---|---|
 | `tosu_url` | Endereço do tosu (só mude se mudou a porta no tosu) | `"http://127.0.0.1:24050/json/v2"` |
+| `abrir_painel_tosu` | Abre o painel do tosu no navegador quando o programa abre o tosu (vale da próxima vez que o programa abrir) | `false` |
 | `osu_usuario` | Seu nome no osu! (para o `!proximo` mandar no chat do osu!) | `""` |
 | `osu_irc_senha` | Senha de IRC do osu! (não é a da conta). Vazio: `!proximo` abre no navegador | `""` |
 
@@ -749,7 +751,7 @@ programa. Os comandos de chat que mudam uma configuração gravam no
 | A voz não fala nada | Veja se alguém usou `!mudo` e se apareceu algum erro de voz na janela. Sem internet, o programa já passa sozinho para a voz do Windows. |
 | A voz mudou para a do Windows sozinha | A voz da internet falhou (conexão ou serviço fora do ar). O programa tenta de novo a cada minuto e volta sozinho. Se acontece muito com o servidor grátis, dá para usar um pago com a sua chave (veja [Servidor da voz](#servidor-da-voz)). |
 | "A voz da Azure (ou do Google, ElevenLabs, OpenAI) não funcionou" | A janela mostra o motivo: chave errada, região errada (Azure), sem saldo ou cota acabou, ou nome da voz errado. Corrija no programa e use **Testar a voz**. |
-| `!np`/`!pp`/`!rank` respondem "Não consegui ver o osu agora" | Veja se a janela do tosu está aberta (se não, abra o `tosu\tosu.exe`) e confira em http://127.0.0.1:24050 |
+| `!np`/`!pp`/`!rank` respondem "Não consegui ver o osu agora" | Veja se o osu! está aberto e se http://127.0.0.1:24050 abre no navegador. Se não abrir, o tosu está fechado (ele roda sem janela): abra o `tosu\tosu.exe` ou reinicie o programa |
 | Aparece "tosu não encontrado na pasta tosu" | Falta o `tosu.exe` dentro da pasta `tosu`, ao lado do programa. Extraia o zip de novo (ou rode o `instalar.bat`). O chat funciona; só os comandos do osu! não respondem. |
 | Aparece "o relógio do computador está X minutos adiantado" (ou atrasado) | O programa já usa a hora da internet e funciona normal. Para acertar o Windows: Configurações → Hora e idioma → Data e hora → **Sincronizar agora**. |
 | Mudei o `config.json` e nada mudou | Feche e abra o programa de novo. Veja também se apareceu um aviso de erro no `config.json` ao abrir. |

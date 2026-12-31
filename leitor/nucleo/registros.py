@@ -63,7 +63,7 @@ def apagar_registros_antigos():
     """Apaga as planilhas live_DATA_HORA.csv da pasta registros e os logs "DATA HORA.log" do tosu\\logs (o tosu
     guarda um por vez que abre e nunca apaga; numa live chega a 7 MB) de mais de DIAS_REGISTROS dias."""
     planilhas = apagar_antigos(config.PASTA_REGISTROS, r"live_(\d{4}-\d{2}-\d{2}_\d{2}-\d{2})\.csv", "%Y-%m-%d_%H-%M")
-    logs = apagar_antigos(os.path.join(config.PASTA, "tosu", "logs"), r"(\d{4}-\d{2}-\d{2} \d{2}-\d{2}-\d{2})\.log",
+    logs = apagar_antigos(os.path.join(config.pasta_tosu(), "logs"), r"(\d{4}-\d{2}-\d{2} \d{2}-\d{2}-\d{2})\.log",
                           "%Y-%m-%d %H-%M-%S")
     partes = []
     if planilhas:
