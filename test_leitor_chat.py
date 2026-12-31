@@ -13,8 +13,8 @@ import unittest
 from unittest import mock
 
 from leitor.jogos import osu
-from leitor.nucleo import atalhos, chat, comandos, config, efeitos, esquema, fala, painel, pedidos, personalizados
-from leitor.plataformas import twitch
+from leitor.nucleo import atalhos, chat, comandos, config, efeitos, esquema, fala, painel, pedidos, personalizados, sessao
+from leitor.plataformas import twitch, youtube
 
 
 GRAVAR_CONTADORES = personalizados._gravar  # o de verdade: os testes trocam para não gravar nada
@@ -52,6 +52,138 @@ class TestTwitch(unittest.TestCase):
 
     def test_ler_linha_irc_ping(self):
         self.assertEqual(twitch.ler_linha_irc("PING :tmi.twitch.tv"), ({}, "", "PING", [], "tmi.twitch.tv"))
+
+
+def mensagem_yt(texto="oi", nome="@Ana", selo="", tipo="liveChatTextMessageRenderer", **mais):
+    item = {"id": f"{nome}{texto}{tipo}", "timestampUsec": "2000000000", "authorName": {"simpleText": nome},
+            "authorExternalChannelId": "UCana", "message": {"runs": [{"text": texto}]}, **mais}
+    if selo:
+        item["authorBadges"] = [{"liveChatAuthorBadgeRenderer": {"icon": {"iconType": selo}}}]
+    return {"addChatItemAction": {"item": {tipo: item}}}
+
+
+class TestYouTube(unittest.TestCase):
+    CODIGO = "UC" + "aB3-_" * 4 + "xY"
+
+    def test_canal_do_youtube(self):
+        for escrito, canal in (("https://www.youtube.com/@Fulano/live", "fulano"), ("@Fulano", "fulano"), (" fulano ", "fulano"),
+                               ("youtube.com/@Fulano?si=abc", "fulano"), ("https://m.youtube.com/@Jo%C3%A3o", "joão"),
+                               (f"https://www.youtube.com/channel/{self.CODIGO}/videos", self.CODIGO), (self.CODIGO, self.CODIGO),
+                               ("youtube.com/c/Fulano", "c/Fulano"), ("youtube.com/user/Fulano/", "user/Fulano"), ("", ""),
+                               ("https://www.youtube.com/watch?v=abcdefghijk", ""), ("https://youtu.be/abcdefghijk", ""),
+                               ("https://youtube.com/live/abcdefghijk?feature=share", "")):
+            self.assertEqual(chat.canal_do_youtube(escrito), canal, escrito)
+            self.assertEqual(chat.canal_do_youtube(canal), canal)  # o que foi salvo continua igual ao abrir de novo
+
+    def test_link_de_video_e_recusado(self):
+        with mock.patch.object(config, "YOUTUBE_CANAL", "ana"):
+            avisos = config.aplicar_config({"youtube_canal": "https://youtu.be/abcdefghijk"})
+            self.assertIn("link de um vídeo", avisos[0])
+            self.assertEqual(config.YOUTUBE_CANAL, "ana")
+
+    def test_plataforma(self):
+        self.assertEqual(chat.plataforma_de("youtube:joao"), "youtube")
+        self.assertEqual(chat.usuario_sem_plataforma("youtube:joao"), "joao")
+        self.assertEqual(chat.uid_citado("@Joao", "youtube"), "youtube:joao")
+        self.assertEqual(chat.uid_citado("youtube:@joao", "tiktok"), "youtube:joao")
+        with mock.patch.object(config, "MODERADORES", ["youtube:@Joao"]), mock.patch.object(chat, "donos", set()):
+            self.assertTrue(chat.eh_moderador("youtube:joao", "eu"))
+            self.assertFalse(chat.eh_moderador("joao", "eu"))
+            self.assertFalse(chat.eh_moderador("twitch:joao", "eu"))
+
+    def test_paginas(self):
+        self.assertEqual(youtube.endereco_do_canal("joão"), "https://www.youtube.com/@jo%C3%A3o")
+        self.assertEqual(youtube.endereco_do_canal(self.CODIGO), f"https://www.youtube.com/channel/{self.CODIGO}")
+        self.assertEqual(youtube.endereco_do_canal("c/Fulano"), "https://www.youtube.com/c/Fulano")
+        pagina = '<link rel="canonical" href="https://www.youtube.com/watch?v=abc-_fghijk">'
+        self.assertEqual(youtube.live_da_pagina(pagina), ("abc-_fghijk", False))
+        self.assertEqual(youtube.live_da_pagina(pagina + '"isLiveNow":true'), ("abc-_fghijk", True))
+        with self.assertRaises(youtube.SemLive):
+            youtube.live_da_pagina('<link rel="canonical" href="https://www.youtube.com/channel/UCx">')
+        with self.assertRaises(youtube.SemChat):
+            youtube.chat_da_pagina("nada")
+
+    def test_texto(self):
+        link = "https://osu.ppy.sh/beatmapsets/123456"
+        runs = [{"text": "oi "}, {"emoji": {"emojiId": "😻"}}, {"emoji": {"emojiId": "UC/x", "isCustomEmoji": True}}, {"text": " "},
+                {"text": "https://osu.ppy.sh/bea...", "navigationEndpoint": {"urlEndpoint": {
+                    "url": "https://www.youtube.com/redirect?event=live_chat&q=https%3A%2F%2Fosu.ppy.sh%2Fbeatmapsets%2F123456"}}}]
+        self.assertEqual(youtube.texto_da_mensagem({"runs": runs}), f"oi 😻 {link}")
+
+    def tratar(self, *acoes, canal="dono", desde=0.0):
+        with mock.patch.object(chat, "lidos", set()), mock.patch.object(chat, "processar_comentario") as leu, \
+                mock.patch.object(efeitos, "receber_presente") as presente:
+            for a in acoes:
+                youtube.tratar_acao(a, canal, "youtube:" + canal.lower(), desde)
+        return ([(c.args[0].unique_id, c.args[0].nick_name, c.args[1]) for c in leu.call_args_list],
+                [(c.args[0].unique_id, c.args[1], c.args[4]) for c in presente.call_args_list])
+
+    def test_mensagens(self):
+        self.assertEqual(self.tratar(mensagem_yt(), mensagem_yt()), ([("youtube:ana", "Ana", "oi")], []))  # repetida: uma vez
+        self.assertEqual(self.tratar(mensagem_yt(), desde=2001), ([], []))  # de antes de conectar
+        # sem @, o nome não é único: vale o código do canal, para ninguém se passar por outro
+        self.assertEqual(self.tratar(mensagem_yt(nome="Dono"))[0], [("youtube:ucana", "Dono", "oi")])
+        self.assertEqual(self.tratar(mensagem_yt(selo="OWNER"), canal=self.CODIGO)[0][0][0], "youtube:" + self.CODIGO.lower())
+        self.assertEqual(self.tratar(mensagem_yt(selo="MODERATOR"))[0][0][0], "youtube:ana")
+        self.assertEqual(self.tratar({"addChatItemAction": {"item": {"liveChatViewerEngagementMessageRenderer": {}}}}, {}), ([], []))
+
+    def test_mensagem_retida_e_liberada(self):
+        retida = {"addChatItemAction": {"item": {"liveChatPlaceholderItemRenderer": {"id": "x", "timestampUsec": "1"}}}}
+        liberada = {"replaceChatItemAction": {"targetItemId": "x", "replacementItem": mensagem_yt()["addChatItemAction"]["item"]}}
+        self.assertEqual(self.tratar(retida, liberada)[0], [("youtube:ana", "Ana", "oi")])
+
+    def test_presentes(self):
+        self.assertEqual(self.tratar(mensagem_yt("boa", tipo="liveChatPaidMessageRenderer")),
+                         ([("youtube:ana", "Ana", "boa")], [("youtube:ana", "Super Chat", 1)]))
+        self.assertEqual(self.tratar(mensagem_yt(tipo="liveChatPaidStickerRenderer", message=None)),
+                         ([], [("youtube:ana", "Super Sticker", 1)]))
+        self.assertEqual(self.tratar(mensagem_yt(tipo="liveChatMembershipItemRenderer", message=None)),
+                         ([], [("youtube:ana", "Membro", 1)]))
+        dados = {"id": "g", "timestampUsec": "2000000000", "authorExternalChannelId": "UCana", "header": {
+            "liveChatSponsorshipsHeaderRenderer": {"authorName": {"simpleText": "@Ana"},
+                                                   "primaryText": {"runs": [{"text": "Presenteou "}, {"text": "5"}]}}}}
+        acao = {"addChatItemAction": {"item": {"liveChatSponsorshipsGiftPurchaseAnnouncementRenderer": dados}}}
+        self.assertEqual(self.tratar(acao), ([], [("youtube:ana", "Membro de presente", 5)]))
+
+    def rodar(self, *passos):
+        """Roda a thread do YouTube com cada passo no lugar de achar a live; devolve o que a voz falou e os estados."""
+        parar, passos, falas, estados = threading.Event(), list(passos), [], []
+
+        def achar(_canal):
+            p = passos.pop(0)
+            if not passos:
+                parar.set()
+            if isinstance(p, Exception):
+                raise p
+            return p, True, 1000.0
+
+        def acompanhar(*_a):
+            if passos and isinstance(passos[0], ConnectionError):
+                raise passos.pop(0)
+        with mock.patch.object(youtube, "achar_live", achar), mock.patch.object(youtube, "acompanhar", acompanhar), \
+                mock.patch.object(youtube, "abrir_pagina", lambda _u: ("", 0)), \
+                mock.patch.object(youtube, "chat_da_pagina", lambda _p: ("1", "c")), \
+                mock.patch.object(youtube, "estado", estados.append), mock.patch.object(youtube.eventos, "log"), \
+                mock.patch.object(fala, "falar", falas.append), mock.patch.object(parar, "wait"), \
+                mock.patch.object(chat, "plataformas", {"tiktok", "youtube"}):
+            youtube.ficar_no_youtube("ana", parar)
+        return falas, estados
+
+    def test_queda_fim_e_live_nova(self):
+        falas, estados = self.rodar(youtube.SemLive(), "v1", ConnectionError(), OSError(), "v1", youtube.SemLive(), "v2",
+                                    youtube.CanalErrado())
+        self.assertEqual(falas, ["Conectado ao chat do YouTube.", "Caiu a conexão com o YouTube. Tentando voltar.",
+                                 "Voltei a ler o chat do YouTube.", "A live do YouTube acabou.", "Conectado ao chat do YouTube."])
+        self.assertIn("lendo @ana", estados)
+
+    def test_modo_de_teste(self):
+        with mock.patch.object(chat, "processar_comentario") as leu, mock.patch.object(efeitos, "receber_presente") as presente:
+            sessao.simular("youtube Fulano: oi")
+            sessao.simular("youtube !limpar")
+            sessao.simular("youtube Fulano: #presente Super Chat")
+        self.assertEqual([(c.args[0].unique_id, c.args[1], c.args[2]) for c in leu.call_args_list],
+                         [("youtube:fulano", "oi", "youtube:voce"), ("youtube:voce", "!limpar", "youtube:voce")])
+        self.assertEqual(presente.call_args.args[1], "Super Chat")
 
 
 class TestMensagens(unittest.TestCase):
@@ -445,6 +577,23 @@ class TestRodinha(unittest.TestCase):
                 self.assertTrue(rolou, f"{type(tela).__name__}: a rodinha não rolou a tela")
                 tela.hide()
             gravou.assert_not_called()
+
+
+class TestJanelaDaFila(unittest.TestCase):
+    def test_texto_do_jogo_ou_o_escolhido(self):
+        os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+        from PySide6.QtWidgets import QApplication
+        from leitor.app.telas.pedidos import JanelaDaFila
+        app = QApplication.instance() or QApplication([])
+        self.assertIsNotNone(app)
+        janela = JanelaDaFila()
+        for jogo, escolhido, esperado in (("osu", "", "Peça com !pedir <id/link/nome>"),
+                                          ("nenhum", "", "Peça com !pedir <seu pedido>"),
+                                          ("osu", "Manda <b>mapa</b> aí!", "Manda <b>mapa</b> aí!")):
+            with mock.patch.object(config, "JOGO", jogo), mock.patch.object(config, "TEXTO_FILA", escolhido), \
+                    mock.patch.object(config, "PREFIXO", "!"):
+                janela.atualizar()
+                self.assertEqual(janela.como.text(), esperado)
 
 
 class TestEsquema(unittest.TestCase):

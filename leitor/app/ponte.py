@@ -15,7 +15,7 @@ class Ponte(QObject):
     log = Signal(str, str)        # texto, tipo ("chat", "erro" ou "info")
     config = Signal()             # as configurações mudaram
     pedidos = Signal()            # a fila de pedidos mudou
-    estado = Signal(str, object)  # chave ("tiktok", "twitch", "modo", "mudo", "jogo"), valor
+    estado = Signal(str, object)  # chave ("tiktok", "twitch", "youtube", "modo", "mudo", "jogo"), valor
 
     def __init__(self):
         super().__init__()

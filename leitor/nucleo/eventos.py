@@ -7,7 +7,7 @@ Tipos de evento:
     "log"       (texto, tipo)  tipo: "chat" (mensagem do chat), "erro" (começa com ***) ou "info"
     "config"    ()             as configurações mudaram (pelo chat, pelo app ou pelo config.json)
     "pedidos"   ()             a fila de pedidos mudou (ou abriu/fechou)
-    "estado"    (chave, valor) algo que aparece no app mudou: "tiktok", "twitch", "mudo", "jogo"...
+    "estado"    (chave, valor) algo que aparece no app mudou: "tiktok", "twitch", "youtube", "mudo", "jogo"...
 """
 
 import sys

@@ -75,7 +75,7 @@ def ler_tiktok(usuario: str, parar: threading.Event):
     client = TikTokLiveClient(unique_id=f"@{usuario}")
     _cliente = client
     ja_conectou = False
-    do_tiktok = " do TikTok" if "twitch" in chat.plataformas else ""
+    do_tiktok = " do TikTok" if len(chat.plataformas) > 1 else ""
 
     @client.on(JoinEvent)
     async def ao_entrar(event: JoinEvent):

@@ -17,7 +17,8 @@ def conexoes(estados: dict) -> list:
     """Como está cada coisa: [(chave, nome, texto, cor)]. estados: o último valor de cada evento "estado"."""
     linhas = []
     for chave, nome, usa, falta in (("tiktok", "TikTok", config.TIKTOK_USUARIO, "usuário"),
-                                    ("twitch", "Twitch", config.TWITCH_CANAL, "canal")):
+                                    ("twitch", "Twitch", config.TWITCH_CANAL, "canal"),
+                                    ("youtube", "YouTube", config.YOUTUBE_CANAL, "canal")):
         if sessao.modo == "teste":
             texto = "modo de teste (sem live)"
         else:

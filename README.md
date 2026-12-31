@@ -1,6 +1,6 @@
 # Leitor de Chat — Manual
 
-Programa que lê o chat da sua live do TikTok e/ou da Twitch em voz alta, responde a comandos
+Programa que lê o chat da sua live do TikTok, da Twitch e do YouTube em voz alta, responde a comandos
 e se conecta ao osu! (via tosu) para falar sobre o mapa, o PP e o seu perfil.
 
 ---
@@ -23,8 +23,8 @@ e se conecta ao osu! (via tosu) para falar sobre o mapa, o PP e o seu perfil.
 ## 1. Como abrir
 
 1. Abra o **osu!** (se for jogar ele; o programa funciona com qualquer jogo)
-2. Abra o **LeitorChat.exe** (ou o `iniciar.bat`). Na primeira vez ele pergunta o seu usuário do TikTok, o canal da
-   Twitch e o jogo; tudo fica guardado e, das próximas vezes, ele conecta sozinho
+2. Abra o **LeitorChat.exe** (ou o `iniciar.bat`). Na primeira vez ele pergunta o seu usuário do TikTok, os canais da
+   Twitch e do YouTube e o jogo; tudo fica guardado e, das próximas vezes, ele conecta sozinho
 3. **Comece a live**, antes ou depois de abrir o programa, tanto faz
 
 O menu do lado esquerdo tem cinco telas: **Ao vivo** (conexões, chat e modo de teste), **Pedidos**, **Sons e
@@ -43,18 +43,18 @@ não estiver aberto, e fecha ele junto no final (se foi o programa que abriu).
 
 ### Twitch
 
-O programa também lê o chat da **Twitch**, sozinho ou junto com o TikTok (para quem faz live nas
-duas ao mesmo tempo). Na primeira vez ele pergunta também o seu canal da
+O programa também lê o chat da **Twitch**, sozinho ou junto com o TikTok e o YouTube (para quem faz live em
+mais de um lugar ao mesmo tempo). Na primeira vez ele pergunta também o seu canal da
 Twitch (o que vem depois de `twitch.tv/`); deixe vazio o que você não usa. O
 canal fica em `twitch_canal` no `config.json` e também dá para trocar em **Configurações**.
 Não precisa de conta, senha nem token: o programa só lê o chat.
 
-Tudo funciona igual nas duas: voz, comandos, sons, pedidos, presentes e planilha. Detalhes:
+Tudo funciona igual em todas: voz, comandos, sons, pedidos, presentes e planilha. Detalhes:
 
 - **Quem é da Twitch** aparece para o programa como `twitch:fulano`. O `fulano` do TikTok e o
   `fulano` da Twitch são pessoas diferentes, para ninguém virar moderador criando uma conta com o
   nome de um mod da outra plataforma. Nos comandos (`!mod`, `!apelido`, `!silenciar`...), o nome
-  vale para a plataforma de onde o comando veio; para a outra, escreva `twitch:fulano` ou
+  vale para a plataforma de onde o comando veio; para outra, escreva `twitch:fulano` ou
   `tiktok:fulano`. Na lista `moderadores`, `usuarios_silenciados` e no `apelidos.txt`, os da
   Twitch ficam com `twitch:` na frente.
 - **Você na Twitch** (o dono do canal) é dono do mesmo jeito que no TikTok. Os moderadores do
@@ -63,9 +63,24 @@ Tudo funciona igual nas duas: voz, comandos, sons, pedidos, presentes e planilha
 - **Presentes na Twitch:** `Bits` (cada vez que alguém manda bits), `Sub` (sub e resub) e
   `Sub de presente` (alguém dá subs; o som toca uma vez e cada sub vale um pedido no "pedir só
   com presente"). Escolha o som de cada um na parte **Presentes**  de **Sons e presentes**, como os do TikTok.
-- **De onde veio:** com as duas ligadas, a janela mostra `[Twitch]` ou `[TikTok]` antes de cada
+- **De onde veio:** com mais de uma ligada, a janela mostra `[Twitch]`, `[TikTok]` ou `[YouTube]` antes de cada
   mensagem. Para a voz falar também ("Fulano, na Twitch, disse: oi"), ligue `ler_plataforma`
   no programa ou use `!plataforma` no chat.
+
+### YouTube
+
+O chat das lives do **YouTube** também é lido, sozinho ou junto com as outras. Coloque o `@` do seu canal (ou o link do
+canal, não o de um vídeo) na primeira vez ou em **Configurações**; ele fica em `youtube_canal` no `config.json`. Não
+precisa de senha nem de chave. O programa acha a live sozinho quando ela começa.
+
+- **Quem é do YouTube** aparece como `youtube:fulano` (o `@` da pessoa), com as mesmas regras da Twitch. Os moderadores
+  do canal também não viram moderadores do programa sozinhos: use `!mod fulano`.
+- **Presentes no YouTube:** `Super Chat`, `Super Sticker`, `Membro` (membro novo, ou a mensagem de quem já é) e
+  `Membro de presente` (o som toca uma vez e cada um vale um pedido no "pedir só com presente").
+- **A live precisa ser pública e ter o chat ligado.** Live privada, não listada ou para crianças não funciona.
+- As mensagens chegam uns 3 segundos depois de escritas.
+- O programa lê o chat pelo site, que não é uma forma oficial. Se o YouTube mudar o site, a leitura pode parar até sair
+  uma versão nova do programa.
 
 | Arquivo | Para que serve |
 |---|---|
@@ -229,7 +244,7 @@ vozes deles (`!voz cadu`, `!voz alex`).
 | `tamanho_maximo` | Quantos caracteres no máximo de cada mensagem | `200` |
 | `fila_maxima` | Quantas mensagens podem ficar esperando para serem lidas | `15` |
 | `palavras_bloqueadas` | Mensagens com essas palavras não são lidas. Ex.: `["spam", "feio"]` | `[]` |
-| `usuarios_silenciados` | Usuários, sem @, que a voz não lê e cujos comandos são ignorados (os da Twitch com `twitch:` na frente) | `[]` |
+| `usuarios_silenciados` | Usuários, sem @, que a voz não lê e cujos comandos são ignorados (os da Twitch e do YouTube com `twitch:` ou `youtube:` na frente) | `[]` |
 
 **Durante a live:** `!mudo` / `!voltar`, `!voz`, `!velocidade`, `!volume`, `!nomes`,
 `!bloquear` / `!desbloquear`, `!silenciar` / `!liberar`, `!tamanho`, `!fila` (veja a [seção 5](#5-comandos-de-moderação)).
@@ -435,7 +450,7 @@ No modo de teste, `#curtidas 150` simula 150 curtidas chegando.
 ## 5. Comandos de moderação
 
 Só funcionam para **você** (o dono da live) e para quem estiver na lista
-`moderadores` (usuários, sem @; os da Twitch com `twitch:` na frente, como `twitch:fulano`). Se outra pessoa tentar, é ignorado
+`moderadores` (usuários, sem @; os da Twitch e do YouTube com a plataforma na frente, como `twitch:fulano` e `youtube:fulano`). Se outra pessoa tentar, é ignorado
 em silêncio. Para pôr alguém na lista, use `!mod usuario` no chat, as **Configurações** do
 programa ou o `config.json`:
 
@@ -588,7 +603,8 @@ O chat pede mapas, eles entram numa fila e você abre um de cada vez.
 - A fila fica visível no arquivo **`pedidos.txt`**, atualizado na hora.
 - **Fila na tela da live:** em **Pedidos**, clique em **Janela da fila**. Abre uma janelinha só com a fila, em letra
   grande; no **TikTok LIVE Studio** ou no **OBS**, adicione uma **captura de janela** dela. Ela mostra os 8
-  próximos pedidos e se atualiza sozinha. Precisa ser aberta de novo a cada vez que o programa abre.
+  próximos pedidos e se atualiza sozinha. No alto fica como pedir (no osu!, `Peça com !pedir <id/link/nome>`); troque o
+  texto em **Texto da Janela da fila**. Precisa ser aberta de novo a cada vez que o programa abre.
 - A fila **zera** quando o programa é fechado.
 - **Sem fila** (`!filapedidos` ou `"fila_pedidos": false`): cada `!pedir` vai na hora para o seu chat do
   osu! e a voz não anuncia. Sem limite por pessoa nem de tamanho; `!fecharpedidos`, palavras bloqueadas
@@ -618,6 +634,7 @@ O chat pede mapas, eles entram numa fila e você abre um de cada vez.
 
 | Configuração | O que faz | Padrão |
 |---|---|---|
+| `texto_fila` | O texto em destaque na Janela da fila (vazio = o do jogo escolhido) | `""` |
 | `pedidos_maximos` | Tamanho máximo da fila | `30` |
 | `pedidos_por_pessoa` | Quantos pedidos cada pessoa pode ter na fila ao mesmo tempo (`0` = sem limite) | `1` |
 | `fila_pedidos` | `false`: pedidos vão direto para o chat do osu!, sem fila e sem a voz anunciar | `true` |
@@ -695,7 +712,7 @@ programa. Os comandos de chat que mudam uma configuração gravam no
 |---|---|---|
 | Ler o chat | `!mudo` / `!voltar` | — |
 | Falar "Fulano disse:" | `!nomes` | `"ler_nome": true/false` |
-| Falar de onde veio (TikTok/Twitch) | `!plataforma` | `"ler_plataforma": true/false` |
+| Falar de onde veio (TikTok/Twitch/YouTube) | `!plataforma` | `"ler_plataforma": true/false` |
 | Voz | `!voz nome` | `"voz": "..."` |
 | Velocidade da voz | `!velocidade N` | `"velocidade": N` |
 | Volume | `!volume N` | `"volume": N` |

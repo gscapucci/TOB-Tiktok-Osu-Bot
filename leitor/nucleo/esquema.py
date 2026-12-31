@@ -51,8 +51,10 @@ CAMPOS = (
     Campo("tiktok_usuario", LIVE, "Seu usuário do TikTok",
           "Sem o @. Deixe vazio se você não faz live no TikTok."),
     Campo("twitch_canal", LIVE, "Seu canal da Twitch",
-          "O que vem depois de twitch.tv/ (pode colar o link). Com o TikTok e a Twitch preenchidos, o programa lê "
-          "as duas lives juntas; deixe vazio o que você não usa."),
+          "O que vem depois de twitch.tv/ (pode colar o link)."),
+    Campo("youtube_canal", LIVE, "Seu canal do YouTube",
+          "O @ do seu canal (pode colar o link do canal, não o de um vídeo). Não precisa de senha nem de chave. Com "
+          "mais de uma live preenchida, o programa lê todas juntas; deixe vazio o que você não usa."),
 
     Campo("servidor_voz", VOZ, "Servidor da voz",
           "Quem gera a voz. O grátis não precisa de nada, mas falha de vez em quando. Nos pagos você usa a sua conta "
@@ -96,7 +98,7 @@ CAMPOS = (
     Campo("ler_nome", LEITURA, "Falar o nome antes da mensagem",
           "Ligado: \"Fulano disse: mensagem\". Desligado: só a mensagem. No chat: !nomes."),
     Campo("ler_plataforma", LEITURA, "Falar de onde veio a mensagem",
-          "Para quem faz live no TikTok e na Twitch juntas: \"Fulano, na Twitch, disse: mensagem\". "
+          "Para quem faz live em mais de um lugar ao mesmo tempo: \"Fulano, na Twitch, disse: mensagem\". "
           "No chat: !plataforma."),
     Campo("tamanho_maximo", LEITURA, "Tamanho máximo da mensagem",
           "Quantas letras de cada mensagem são lidas; o resto é cortado. No chat: !tamanho 150."),
@@ -107,12 +109,12 @@ CAMPOS = (
           "Uma por linha. Mensagens com elas não são lidas em voz alta, e pedidos com elas são recusados. "
           "No chat: !bloquear palavra."),
     Campo("usuarios_silenciados", LEITURA, "Pessoas silenciadas",
-          "Usuários, sem @, um por linha (os da Twitch com twitch: na frente, como twitch:fulano). A voz não lê "
+          "Usuários, sem @, um por linha (os da Twitch e do YouTube com a plataforma na frente, como twitch:fulano ou youtube:fulano). A voz não lê "
           "essas pessoas e os comandos delas são ignorados. Não vale para você e os mods. No chat: !silenciar nome."),
 
     Campo("prefixo", MODERACAO, "Prefixo", "O símbolo que marca um comando no começo da mensagem (o \"!\" de !pedir)."),
     Campo("moderadores", MODERACAO, "Moderadores",
-          "Usuários, sem @, um por linha (os da Twitch com twitch: na frente). Podem usar os comandos de moderação "
+          "Usuários, sem @, um por linha (os da Twitch e do YouTube como twitch:fulano e youtube:fulano). Podem usar os comandos de moderação "
           "e não têm a espera entre comandos. No chat (só você): !mod usuario."),
     Campo("espera_comando", MODERACAO, "Espera entre comandos (segundos)",
           "Anti-spam: quanto cada pessoa espera entre um comando e outro. Comandos a mais são ignorados. "
@@ -120,6 +122,9 @@ CAMPOS = (
     Campo("espera_som", MODERACAO, "Espera entre sons (segundos)",
           "Depois de um som, o chat espera isso para tocar outro. Não vale para você e os mods. No chat: !esperasom 5."),
 
+    Campo("texto_fila", PEDIDOS, "Texto da Janela da fila",
+          "O que aparece em destaque na janelinha, para o chat saber como pedir. Vazio = o texto do jogo escolhido "
+          "(no osu!: Peça com !pedir <id/link/nome>). Com os pedidos fechados, ele some."),
     Campo("pedidos_maximos", PEDIDOS, "Tamanho máximo da fila",
           "Com a fila cheia, novos pedidos são recusados. No chat: !limitepedidos 20."),
     Campo("pedidos_por_pessoa", PEDIDOS, "Pedidos por pessoa",

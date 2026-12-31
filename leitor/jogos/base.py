@@ -17,7 +17,7 @@ from typing import Callable
 class Chamada:
     """Quem usou um comando de jogo e como responder."""
     nome: str                    # o nome que a voz fala (com o apelido)
-    uid: str                     # o usuário, em minúsculo ("twitch:fulano" para a Twitch)
+    uid: str                     # o usuário, em minúsculo ("twitch:fulano" na Twitch, "youtube:fulano" no YouTube)
     arg: str                     # o que veio depois do comando
     eh_mod: bool
     dizer: Callable[[str], None]  # responde pela voz
@@ -51,6 +51,7 @@ class ModuloJogo:
     item = ("pedido", "pedidos")
     de_item = ""                 # "cada presente vale um pedido de mapa"
     dica_pedido = "o que você quer pedir"  # !pedir sem nada: "manda ... depois do comando"
+    formato_pedido = "seu pedido"  # na Janela da fila: "Peça com !pedir <seu pedido>"
     manda_direto = False         # sabe mandar o pedido direto para o jogo (fila desligada)
     destino_direto = ""          # para onde: "o chat do osu"
     descricoes = {}              # descrição de comandos do núcleo que mudam com o jogo (pedir, proximo...)

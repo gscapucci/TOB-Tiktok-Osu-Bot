@@ -1,5 +1,5 @@
 ﻿LEITOR DE CHAT
-Lê o chat da sua live do TikTok e/ou da Twitch em voz alta, responde a comandos
+Lê o chat da sua live do TikTok, da Twitch e do YouTube em voz alta, responde a comandos
 e se conecta ao osu! para falar do mapa, do PP e do seu rank.
 
 O guia completo está no arquivo "Guia de uso - Leitor de Chat.pdf".
@@ -12,7 +12,7 @@ ANTES DE TUDO
 COMO USAR EM CADA LIVE
   1. Abra o osu!
   2. Abra o LeitorChat.exe. Na primeira vez ele pergunta o seu usuário do TikTok (sem o @),
-     o canal da Twitch e o jogo. Fica guardado: das próximas vezes ele conecta sozinho.
+     os canais da Twitch e do YouTube e o jogo. Fica guardado: das próximas vezes ele conecta sozinho.
      (com o osu! escolhido, ele abre o tosu sozinho, numa janela separada)
   3. Comece a live no TikTok (antes ou depois de abrir o programa, tanto faz)
 
@@ -25,6 +25,9 @@ COMO USAR EM CADA LIVE
   Na primeira vez ele pergunta o canal (o que vem depois de twitch.tv/); deixe vazio para pular.
   Tudo funciona igual. Quem é da Twitch aparece como twitch:fulano (nos moderadores,
   silenciados e apelidos). Bits, Sub e Sub de presente são os presentes da Twitch.
+  YOUTUBE: coloque o @ do seu canal (ou o link do canal). Não precisa de senha nem de chave.
+  A live precisa ser pública e ter o chat ligado. Quem é do YouTube aparece como youtube:fulano.
+  Os presentes são Super Chat, Super Sticker, Membro e Membro de presente.
   Para a voz falar de onde veio a mensagem: !plataforma (ou ler_plataforma).
 
   Para testar sem estar ao vivo, clique em "Modo de teste", na tela Ao vivo. O que você
@@ -111,6 +114,7 @@ CONFIGURAÇÕES
   O que é cada opção do config.json:
   tiktok_usuario         seu usuário do TikTok, sem @ (guardado na primeira vez que você digita)
   twitch_canal           seu canal da Twitch, o que vem depois de twitch.tv/ ("" = sem Twitch)
+  youtube_canal          o @ do seu canal do YouTube, ou o link do canal ("" = sem YouTube)
   voz                    voz que fala: "pt-BR-FranciscaNeural", "pt-BR-ThalitaMultilingualNeural",
                          "pt-BR-AntonioNeural", "pt-PT-RaquelNeural", "pt-PT-DuarteNeural"
                          ou "windows" (funciona sem internet). Também há vozes de outros
@@ -141,9 +145,9 @@ CONFIGURAÇÕES
   fila_maxima            quantas mensagens esperam para ser lidas; com o chat rápido,
                          as mais antigas são descartadas
   palavras_bloqueadas    mensagens com estas palavras não são lidas. ex.: ["spam", "palavrão"]
-  usuarios_silenciados   usuários (sem @; os da Twitch como twitch:fulano) que a voz não lê e cujos comandos são ignorados
+  usuarios_silenciados   usuários (sem @; os da Twitch como twitch:fulano e do YouTube como youtube:fulano) que a voz não lê e cujos comandos são ignorados
   prefixo                símbolo que começa os comandos do chat (o "!" de !pedir)
-  moderadores            usuários (sem @; os da Twitch como twitch:fulano) que podem usar os comandos de moderação
+  moderadores            usuários (sem @; os da Twitch como twitch:fulano e do YouTube como youtube:fulano) que podem usar os comandos de moderação
   espera_comando         segundos que cada pessoa espera entre um comando e outro
   espera_som             segundos entre um som e outro, para o chat todo
   sons                   os comandos de som: o comando (sem !), o arquivo da pasta sons, o
@@ -170,6 +174,7 @@ CONFIGURAÇÕES
                          ex.: "metas_curtidas": {"100": "ai", "1000": "fah"} toca o !ai a cada
                          100 curtidas e o !fah a cada 1000 (as duas juntas: só a maior).
                          Mais fácil: em Sons e presentes.
+  texto_fila             o texto em destaque na Janela da fila (vazio = o do jogo escolhido)
   pedidos_maximos        quantos pedidos de mapas cabem na fila
   pedidos_por_pessoa     quantos pedidos cada pessoa pode ter na fila (0 = sem limite;
                          não vale para você e os mods)

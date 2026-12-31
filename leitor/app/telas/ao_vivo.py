@@ -78,7 +78,7 @@ class AoVivo(QWidget):
 
         self.simular = QLineEdit()
         self.simular.setPlaceholderText("Escreva uma mensagem do chat e aperte Enter "
-                                        "(Fulano: oi  ·  #presente Rose  ·  #curtidas 150  ·  twitch Fulano: oi)")
+                                        "(Fulano: oi  ·  #presente Rose  ·  #curtidas 150  ·  twitch Fulano: oi  ·  youtube Fulano: oi)")
         self.simular.returnPressed.connect(self.enviar_teste)
         dentro.addWidget(self.simular)
         caixa.addWidget(c, 1)

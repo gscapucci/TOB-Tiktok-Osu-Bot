@@ -138,7 +138,7 @@ class JanelaDaFila(QWidget):
             QWidget#fila {{ background: {tema.LADO}; }}
             QLabel#nome_fila {{ font-size: 24px; font-weight: 700; color: white; }}
             QLabel#como {{ font-size: 15px; font-weight: 600; color: white; background: {tema.ROSA};
-                           border-radius: 13px; padding: 4px 12px; }}
+                           border-radius: 10px; padding: 7px 12px; }}
             QFrame#pedido {{ background: {tema.CARTAO}; border-radius: 10px; }}
             QLabel#numero {{ font-size: 19px; font-weight: 700; color: {tema.ROSA_CLARO}; }}
             QLabel#texto {{ font-size: 17px; color: {tema.TEXTO}; }}
@@ -150,10 +150,11 @@ class JanelaDaFila(QWidget):
         self.titulo.setObjectName("nome_fila")
         self.como.setObjectName("como")
         self.resto.setObjectName("resto")
-        topo = QHBoxLayout()
-        topo.addWidget(self.titulo, 1)
-        topo.addWidget(self.como)
-        caixa.addLayout(topo)
+        self.como.setTextFormat(Qt.PlainText)  # senão o Qt pode ler o <id/link/nome> como HTML e sumir com ele
+        self.como.setAlignment(Qt.AlignCenter)
+        self.como.setWordWrap(True)
+        caixa.addWidget(self.titulo)
+        caixa.addWidget(self.como)
         self.linhas = []
         for i in range(self.MOSTRAR):
             quadro = QFrame()
@@ -176,7 +177,8 @@ class JanelaDaFila(QWidget):
     def atualizar(self):
         fila = list(pedidos.pedidos)
         self.titulo.setText(f"Fila ({len(fila)})" if pedidos.pedidos_abertos else "Pedidos fechados")
-        self.como.setText(f"{config.PREFIXO}pedir")
+        self.como.setText(config.TEXTO_FILA.strip()
+                          or f"Peça com {config.PREFIXO}pedir <{jogos.atual().formato_pedido}>")
         self.como.setVisible(pedidos.pedidos_abertos)
         for i, (quadro, rotulo) in enumerate(self.linhas):
             quadro.setVisible(i < len(fila))

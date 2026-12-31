@@ -79,6 +79,7 @@ class Janela(QMainWindow):
         tema.barra_escura(self)
 
         self.barra = QLabel()
+        self.barra.setMinimumWidth(1)  # com três lives o texto é comprido: ele corta, em vez de alargar a janela
         self.statusBar().addWidget(self.barra, 1)
         ponte.estado.connect(self.mudou_estado)
         ponte.pedidos.connect(self.atualizar_barra)
@@ -100,7 +101,7 @@ class Janela(QMainWindow):
             self.mostrar_tela(self.configuracoes)
 
     def mudou_estado(self, chave, valor):
-        if chave in ("tiktok", "twitch", "modo", "mudo"):
+        if chave in ("tiktok", "twitch", "youtube", "modo", "mudo"):
             self.atualizar_barra()
 
     def atualizar_barra(self):
@@ -110,14 +111,15 @@ class Janela(QMainWindow):
         if sessao.modo == "teste":
             partes.append("modo de teste")
         else:
-            if config.TIKTOK_USUARIO:
-                partes.append(f"TikTok: {e.get('tiktok', 'desligado')}")
-            if config.TWITCH_CANAL:
-                partes.append(f"Twitch: {e.get('twitch', 'desligado')}")
+            for chave, nome, usa in (("tiktok", "TikTok", config.TIKTOK_USUARIO), ("twitch", "Twitch", config.TWITCH_CANAL),
+                                     ("youtube", "YouTube", config.YOUTUBE_CANAL)):
+                if usa:
+                    partes.append(f"{nome}: {e.get(chave, 'desligado')}")
         if fala.pausado:
             partes.append("MUDO")
         partes.append(f"{len(pedidos.pedidos)} na fila de pedidos")
         self.barra.setText("   ·   ".join(partes))
+        self.barra.setToolTip("\n".join(partes))
 
     def closeEvent(self, evento):
         QSettings("LeitorDeChat", "app").setValue("geometria", self.saveGeometry())

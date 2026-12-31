@@ -56,7 +56,7 @@ DESCRICAO_COMANDO = {
            "vivienne, remy, seraphina, florian, giuseppe ou hyunsu. No Piper: faber, cadu ou jeff. No Kokoro: dora, "
            "alex ou santa. Sem nome, fala a lista.",
     "nomes": "Liga ou desliga o \"Fulano disse:\" antes das mensagens.",
-    "plataforma": "Liga ou desliga falar de onde veio a mensagem: \"Fulano, na Twitch, disse:\". Serve para quem faz live no TikTok e na Twitch juntas.",
+    "plataforma": "Liga ou desliga falar de onde veio a mensagem: \"Fulano, na Twitch, disse:\". Serve para quem faz live em mais de um lugar ao mesmo tempo.",
     "bloquear": "Bloqueia uma palavra: mensagens com ela não são lidas em voz alta.",
     "desbloquear": "Desbloqueia uma palavra.",
     "silenciar": "A voz para de ler uma pessoa e os comandos dela são ignorados. Aceita o nome que aparece no chat ou o usuário. Não vale para você e os mods.",
@@ -76,7 +76,7 @@ DESCRICAO_COMANDO = {
     "porpessoa": "Muda quantos pedidos cada pessoa pode ter na fila ao mesmo tempo (0 = sem limite). Não vale para você e os mods.",
     "filapedidos": "Liga ou desliga a fila. Desligada, cada pedido vai direto para o jogo (só nos jogos que recebem pedidos, como o osu!); se não conseguir mandar, ele fica guardado na fila.",
     "pedidopresente": "Liga ou desliga o pedido por presente: ligado, cada presente que a pessoa manda vale um !pedir. Não vale para você e os mods.",
-    "mod": "Torna alguém moderador (o usuário, sem @). Vale para a plataforma de onde você mandou o comando; para a outra, escreva twitch:usuario ou tiktok:usuario.",
+    "mod": "Torna alguém moderador (o usuário, sem @). Vale para a plataforma de onde você mandou o comando; para outra, escreva twitch:usuario, youtube:usuario ou tiktok:usuario.",
     "desmod": "Tira alguém dos moderadores.",
 }
 PROTEGIDOS = ("ligar", "desligar")  # se desligar estes pelo chat, não daria para religar pelo chat
@@ -346,7 +346,7 @@ def tratar_comando(user, nome: str, texto: str, dono: str) -> bool:
             return True
         if cmd == "plataforma":
             config.mudar_config({"ler_plataforma": not config.LER_PLATAFORMA})
-            fala.falar("Vou falar se a mensagem veio do TikTok ou da Twitch." if config.LER_PLATAFORMA else
+            fala.falar("Vou falar de onde veio cada mensagem." if config.LER_PLATAFORMA else
                   "Não vou mais falar de onde veio a mensagem.")
             return True
         if cmd in ("bloquear", "desbloquear"):

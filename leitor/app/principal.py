@@ -58,7 +58,7 @@ def main():
     teste = any(a.lower() in ("teste", "--teste") for a in sys.argv[1:])
     if teste:
         sessao.conectar(teste=True)
-    elif not (config.TIKTOK_USUARIO or config.TWITCH_CANAL):
+    elif not (config.TIKTOK_USUARIO or config.TWITCH_CANAL or config.YOUTUBE_CANAL):
         from leitor.app.assistente import Assistente
         if Assistente(janela).exec():
             janela.conectar()

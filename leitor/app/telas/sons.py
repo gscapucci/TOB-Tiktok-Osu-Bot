@@ -39,7 +39,8 @@ class Sons(QWidget):
         grupo = QGroupBox("Presentes")
         g = QVBoxLayout(grupo)
         g.addWidget(explicacao("Um presente da live toca um dos sons. O nome é o que aparece no chat da tela Ao "
-                               "vivo quando o presente chega (ex.: Rose). Na Twitch: Bits, Sub e Sub de presente."))
+                               "vivo quando o presente chega (ex.: Rose). Na Twitch: Bits, Sub e Sub de presente. "
+                               "No YouTube: Super Chat, Super Sticker, Membro e Membro de presente."))
         self.t_presentes = tema.Tabela(["Presente", "Som", "", ""], vazia="Nenhum presente com som ainda.")
         g.addWidget(self.t_presentes)
         novo = QHBoxLayout()

@@ -10,7 +10,8 @@ import threading
 # Estes são os valores padrão. Para mudar, use o app ou edite o
 # config.json ao lado do programa (ele é criado sozinho na primeira vez que o programa abre).
 TIKTOK_USUARIO = ""     # seu usuário do TikTok, sem @ (perguntado e guardado na primeira vez)
-TWITCH_CANAL = ""       # o seu canal da Twitch (o que vem depois de twitch.tv/). Com os dois, lê as duas lives juntas
+TWITCH_CANAL = ""       # o seu canal da Twitch (o que vem depois de twitch.tv/)
+YOUTUBE_CANAL = ""      # o seu canal do YouTube (o @). Com mais de um preenchido, lê as lives juntas
 
 # Vozes disponíveis (as neurais precisam de internet e soam mais naturais):
 #   "pt-BR-FranciscaNeural"           feminina
@@ -56,7 +57,7 @@ VOZ_OPENAI = "nova"  # alloy, ash, coral, echo, fable, nova, onyx, sage ou shimm
 VELOCIDADE = 1          # -10 (lento) a 10 (rápido)
 VOLUME = 100            # 0 a 100
 LER_NOME = True         # falar "Fulano disse: ..." antes da mensagem
-LER_PLATAFORMA = False  # falar de onde veio: "Fulano, na Twitch, disse: ..." (serve para quem faz live nas duas)
+LER_PLATAFORMA = False  # falar de onde veio: "Fulano, na Twitch, disse: ..." (para quem faz live em mais de uma)
 TAMANHO_MAXIMO = 200    # corta mensagens muito longas
 FILA_MAXIMA = 15        # se o chat estiver muito rápido, descarta as mais antigas
 PALAVRAS_BLOQUEADAS = []  # ex.: ["spam", "palavrão"]
@@ -92,6 +93,7 @@ PEDIDOS_MAXIMOS = 30    # tamanho máximo da fila de pedidos
 PEDIDOS_POR_PESSOA = 1  # quantos pedidos cada pessoa pode ter na fila ao mesmo tempo (0 = sem limite)
 FILA_PEDIDOS = True     # False: num jogo que recebe pedidos (osu!), cada !pedir vai direto para ele, sem fila
 PEDIR_COM_PRESENTE = False  # True: cada presente que a pessoa manda vale um !pedir (você e os mods não precisam)
+TEXTO_FILA = ""         # o texto em destaque na Janela da fila ("" = o do jogo: "Peça com !pedir <id/link/nome>")
 PRESENTE_GERAL_LIVES = 0  # lives sem a pessoa pedir até os pedidos dela irem para todo mundo usar (0 = nunca vão)
 COMANDOS_DESATIVADOS = []  # comandos desligados, sem o "!". ex.: ["copiar", "top"]
 # atalhos de teclado: "tecla": "comando". Cada tecla faz o mesmo que você mandar o comando no chat, mesmo com o
@@ -121,9 +123,9 @@ PASTA_SONS = os.path.join(PASTA, "sons")  # onde ficam os arquivos dos SONS (o a
 
 # nome no config.json -> variável aqui do programa
 OPCOES = {nome.lower(): nome for nome in (
-    "TIKTOK_USUARIO", "TWITCH_CANAL", "VOZ", "SERVIDOR_VOZ", "CHAVE_AZURE", "REGIAO_AZURE", "CHAVE_GOOGLE", "VOZ_GOOGLE",
+    "TIKTOK_USUARIO", "TWITCH_CANAL", "YOUTUBE_CANAL", "VOZ", "SERVIDOR_VOZ", "CHAVE_AZURE", "REGIAO_AZURE", "CHAVE_GOOGLE", "VOZ_GOOGLE",
     "CHAVE_ELEVENLABS", "VOZ_ELEVENLABS", "CHAVE_OPENAI", "VOZ_OPENAI", "VOZ_PIPER", "VOZ_KOKORO", "VELOCIDADE", "VOLUME", "LER_NOME", "LER_PLATAFORMA", "TAMANHO_MAXIMO", "FILA_MAXIMA", "PALAVRAS_BLOQUEADAS",
-    "USUARIOS_SILENCIADOS", "PREFIXO", "MODERADORES", "ESPERA_COMANDO", "ESPERA_SOM", "SONS", "MEUS_COMANDOS", "PRESENTES", "METAS_CURTIDAS", "PEDIDOS_MAXIMOS", "PEDIDOS_POR_PESSOA", "FILA_PEDIDOS", "PEDIR_COM_PRESENTE", "PRESENTE_GERAL_LIVES", "COMANDOS_DESATIVADOS", "ATALHOS",
+    "USUARIOS_SILENCIADOS", "PREFIXO", "MODERADORES", "ESPERA_COMANDO", "ESPERA_SOM", "SONS", "MEUS_COMANDOS", "PRESENTES", "METAS_CURTIDAS", "PEDIDOS_MAXIMOS", "PEDIDOS_POR_PESSOA", "FILA_PEDIDOS", "PEDIR_COM_PRESENTE", "PRESENTE_GERAL_LIVES", "TEXTO_FILA", "COMANDOS_DESATIVADOS", "ATALHOS",
     "JOGO", "JOGOS")}
 OPCOES_ANTIGAS = ("janela_pedidos", "atalho_proximo", "web_porta", "web_rede_local", "abrir_pagina")  # opções de versões anteriores: ignoradas sem aviso
 # (o atalho_proximo virou um dos ATALHOS: carregar_config passa ele para lá)
@@ -197,6 +199,12 @@ def aplicar_config(config: dict) -> list:
             valor = valor.strip().lstrip("@")
         if nome == "TWITCH_CANAL":
             valor = chat.canal_da_twitch(valor)
+        if nome == "YOUTUBE_CANAL":
+            escrito, valor = valor.strip(), chat.canal_do_youtube(valor)
+            if escrito and not valor:
+                avisos.append(f"\"{chave}\": \"{escrito}\" é o link de um vídeo. Coloque o seu canal (o @, como "
+                              f"youtube.com/@fulano). Mantive: {json.dumps(atual, ensure_ascii=False)}")
+                continue
         if nome == "SONS":
             valor, avisos_sons = efeitos.conferir_sons(valor)
             avisos += avisos_sons

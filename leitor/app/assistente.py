@@ -6,7 +6,7 @@ from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QLabel, QLineEdit, QMe
 from leitor import jogos
 from leitor.app import tema
 from leitor.app.campos import Lista, explicacao
-from leitor.nucleo import config
+from leitor.nucleo import chat, config
 
 
 class Assistente(QDialog):
@@ -21,7 +21,7 @@ class Assistente(QDialog):
         titulo.setObjectName("titulo")
         caixa.addWidget(titulo)
         caixa.addWidget(explicacao("O programa lê o chat da sua live em voz alta. Preencha onde você faz live "
-                                   "(um ou os dois). Tudo isso dá para mudar depois em Configurações."))
+                                   "(um ou mais). Tudo isso dá para mudar depois em Configurações."))
 
         caixa.addWidget(QLabel("<b>Seu usuário do TikTok</b>"))
         self.tiktok = QLineEdit(config.TIKTOK_USUARIO)
@@ -32,6 +32,11 @@ class Assistente(QDialog):
         self.twitch = QLineEdit(config.TWITCH_CANAL)
         self.twitch.setPlaceholderText("o que vem depois de twitch.tv/ (deixe vazio se não usa)")
         caixa.addWidget(self.twitch)
+
+        caixa.addWidget(QLabel("<b>Seu canal do YouTube</b>"))
+        self.youtube = QLineEdit(config.YOUTUBE_CANAL)
+        self.youtube.setPlaceholderText("o @ do canal, ou o link dele (deixe vazio se não usa)")
+        caixa.addWidget(self.youtube)
 
         caixa.addWidget(QLabel("<b>Jogo</b>"))
         self.jogo = Lista()
@@ -53,9 +58,14 @@ class Assistente(QDialog):
         caixa.addWidget(botoes)
 
     def aceitar(self):
-        tiktok, twitch = self.tiktok.text().strip(), self.twitch.text().strip()
-        if not tiktok and not twitch:
-            QMessageBox.information(self, "Falta a live", "Preencha o TikTok, a Twitch ou os dois.")
+        tiktok, twitch, youtube = (c.text().strip() for c in (self.tiktok, self.twitch, self.youtube))
+        if not tiktok and not twitch and not youtube:
+            QMessageBox.information(self, "Falta a live", "Preencha pelo menos um: TikTok, Twitch ou YouTube.")
             return
-        config.mudar_config({"tiktok_usuario": tiktok, "twitch_canal": twitch, "jogo": self.jogo.currentData()})
+        if youtube and not chat.canal_do_youtube(youtube):
+            QMessageBox.information(self, "Canal do YouTube", "Esse é o link de um vídeo. Coloque o do seu canal, "
+                                                              "como youtube.com/@fulano.")
+            return
+        config.mudar_config({"tiktok_usuario": tiktok, "twitch_canal": twitch, "youtube_canal": youtube,
+                             "jogo": self.jogo.currentData()})
         self.accept()

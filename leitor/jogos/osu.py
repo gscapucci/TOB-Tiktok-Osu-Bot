@@ -330,6 +330,7 @@ class Osu(ModuloJogo):
     item = ("mapa", "mapas")
     de_item = " de mapa"
     dica_pedido = "o link, o nome ou o código do mapa"
+    formato_pedido = "id/link/nome"
     manda_direto = True
     destino_direto = "o chat do osu"
     descricoes = {

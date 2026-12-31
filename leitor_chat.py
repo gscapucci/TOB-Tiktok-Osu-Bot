@@ -1,5 +1,5 @@
 """
-Leitor de Chat: lê o chat da sua live do TikTok e da Twitch em voz alta (pt-BR).
+Leitor de Chat: lê o chat da sua live do TikTok, da Twitch e do YouTube em voz alta (pt-BR).
 
 Uso:
     python leitor_chat.py           abre o app

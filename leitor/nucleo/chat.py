@@ -17,14 +17,16 @@ from leitor.nucleo import fala
 from leitor.nucleo import registros
 
 
-# ---------------- TikTok e Twitch ----------------
-# Quem vem da Twitch é "twitch:fulano" para o programa (o ":" não existe em nome de usuário de nenhuma das duas):
-# o "joao" do TikTok e o "joao" da Twitch são pessoas diferentes, e ninguém vira mod criando uma conta com o
-# nome de um mod da outra. Os do TikTok continuam sem nada na frente (como sempre foram).
-TWITCH = "twitch:"
-plataformas = set()  # as lives que o programa está lendo agora: "tiktok" e/ou "twitch"
-NOME_PLATAFORMA = {"tiktok": "TikTok", "twitch": "Twitch"}
-NA_PLATAFORMA = {"tiktok": "no TikTok", "twitch": "na Twitch"}
+# ---------------- TikTok, Twitch e YouTube ----------------
+# Quem vem da Twitch é "twitch:fulano" para o programa, e do YouTube, "youtube:fulano" (o ":" não existe em nome de
+# usuário de nenhuma delas): o "joao" do TikTok e o "joao" da Twitch são pessoas diferentes, e ninguém vira mod criando
+# uma conta com o nome de um mod da outra. Os do TikTok continuam sem nada na frente (como sempre foram).
+TWITCH, YOUTUBE = "twitch:", "youtube:"
+plataformas = set()  # as lives que o programa está lendo agora: "tiktok", "twitch" e/ou "youtube"
+NOME_PLATAFORMA = {"tiktok": "TikTok", "twitch": "Twitch", "youtube": "YouTube"}
+NA_PLATAFORMA = {"tiktok": "no TikTok", "twitch": "na Twitch", "youtube": "no YouTube"}
+NA_FRENTE = {"tiktok": "", "twitch": TWITCH, "youtube": YOUTUBE}  # o que vai na frente do usuário
+CODIGO_YOUTUBE = re.compile(r"UC[\w-]{22}")  # o código de um canal do YouTube (maiúsculas contam)
 
 
 def canal_da_twitch(texto: str) -> str:
@@ -34,23 +36,45 @@ def canal_da_twitch(texto: str) -> str:
     return texto.strip("/").lstrip("@#").strip()
 
 
+def canal_do_youtube(texto: str) -> str:
+    """ "https://www.youtube.com/@Fulano/live" ou "@Fulano" -> "fulano"; ".../channel/UC..." -> "UC...";
+    ".../c/Fulano" -> "c/Fulano". O link de um vídeo não diz o canal: ""."""
+    texto = urllib.parse.unquote(texto.strip())
+    limpo = re.sub(r"^(https?://)?((www|m|studio)\.)?youtube\.com/", "", texto, flags=re.IGNORECASE)
+    veio_de_link = limpo != texto
+    limpo = re.split(r"[?#]", limpo)[0].strip("/")
+    m = re.match(r"channel/(UC[\w-]{22})", limpo)
+    if m or CODIGO_YOUTUBE.fullmatch(limpo):
+        return m.group(1) if m else limpo
+    m = re.match(r"(c|user)/([^/\s]+)", limpo)
+    if m:
+        return m.group(0)
+    if "youtu.be/" in texto.lower() or (veio_de_link and re.match(r"(watch|live|shorts|playlist)\b", limpo)):
+        return ""
+    return limpo.split("/")[0].lstrip("@").strip().lower()
+
+
 def plataforma_de(uid: str) -> str:
-    return "twitch" if uid.lower().startswith(TWITCH) else "tiktok"
+    return next((p for p, frente in NA_FRENTE.items() if frente and uid.lower().startswith(frente)), "tiktok")
 
 
 def usuario_sem_plataforma(uid: str) -> str:
-    return uid[len(TWITCH):] if plataforma_de(uid) == "twitch" else uid
+    return uid[len(NA_FRENTE[plataforma_de(uid)]):]
+
+
+def usuario_escrito(texto: str) -> str:
+    """Um usuário escrito à mão nas configurações: "@Fulano" -> "fulano", "youtube:@Fulano" -> "youtube:fulano"."""
+    return texto.strip().lstrip("@").lower().replace(":@", ":")
 
 
 def uid_citado(texto: str, plataforma: str) -> str:
     """O usuário que alguém citou num comando: "joao" é da mesma plataforma de quem mandou o comando;
-    "twitch:joao" e "tiktok:joao" escolhem a plataforma."""
+    "twitch:joao", "youtube:joao" e "tiktok:joao" escolhem a plataforma."""
     alvo = texto.strip().lstrip("@").lower()
-    if alvo.startswith("tiktok:"):
-        return alvo[len("tiktok:"):].strip().lstrip("@")
-    if alvo.startswith(TWITCH):
-        return TWITCH + alvo[len(TWITCH):].strip().lstrip("@")
-    return TWITCH + alvo if plataforma == "twitch" else alvo
+    for nome, frente in NA_FRENTE.items():
+        if alvo.startswith(nome + ":"):
+            return frente + alvo[len(nome) + 1:].strip().lstrip("@")
+    return NA_FRENTE[plataforma] + alvo
 
 
 ARQUIVO_APELIDOS = os.path.join(config.PASTA, "apelidos.txt")
@@ -66,7 +90,7 @@ def carregar_apelidos() -> dict:
                 if not linha or linha.startswith("#") or "=" not in linha:
                     continue
                 usuario, apelido = linha.split("=", 1)
-                apelidos[usuario.strip().lstrip("@").lower()] = apelido.strip()
+                apelidos[usuario_escrito(usuario)] = apelido.strip()
     except (FileNotFoundError, UnicodeDecodeError):
         pass
     return apelidos
@@ -88,7 +112,7 @@ def nome_para_falar(nome: str) -> str:
 
 
 def lista_silenciados() -> set:
-    return {u.strip().lstrip("@").lower() for u in config.USUARIOS_SILENCIADOS}
+    return {usuario_escrito(u) for u in config.USUARIOS_SILENCIADOS}
 
 
 def salvar_apelido(uid: str, apelido: str):
@@ -97,7 +121,7 @@ def salvar_apelido(uid: str, apelido: str):
     try:
         with open(ARQUIVO_APELIDOS, encoding="utf-8-sig") as f:
             linhas = [l for l in f.read().splitlines()
-                      if l.split("=", 1)[0].strip().lstrip("@").lower() != uid]
+                      if usuario_escrito(l.split("=", 1)[0]) != uid]
     except FileNotFoundError:
         pass
     linhas.append(f"{uid} = {apelido}")
@@ -160,11 +184,11 @@ def numero(n, casas=0) -> str:
     return f"{n:,.{casas}f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
 
-donos = set()  # você no TikTok e/ou "twitch:seu_canal" (acertado em main)
+donos = set()  # você em cada live: "seu_tiktok", "twitch:seu_canal", "youtube:seu_canal" (acertado em sessao)
 
 
 def eh_moderador(uid: str, dono: str) -> bool:
-    return uid == dono.lower() or uid in donos or uid in [m.strip().lstrip("@").lower() for m in config.MODERADORES]
+    return uid == dono.lower() or uid in donos or uid in [usuario_escrito(m) for m in config.MODERADORES]
 
 
 def silenciado(uid: str, dono: str) -> bool:
@@ -173,7 +197,7 @@ def silenciado(uid: str, dono: str) -> bool:
 
 def achar_pessoa(texto: str, plataforma: str) -> tuple:
     """O usuário de quem o mod citou, pelo @ ou pelo nome que aparece no chat (o mod só vê o nome).
-    O usuário é procurado na plataforma de quem mandou o comando (ou na escrita: twitch:fulano); o nome, nas duas.
+    O usuário é procurado na plataforma de quem mandou o comando (ou na escrita: twitch:fulano); o nome, em todas.
     Devolve (usuário em minúsculo ou "", visto nesta live ou nos apelidos, tem mais de uma pessoa com o nome)."""
     usuario = uid_citado(texto, plataforma)
     alvo = texto.strip().lstrip("@").lower()
@@ -199,7 +223,7 @@ def processar_comentario(user, comentario: str, dono: str):
     msg = limpar(comentario)
     registros.registrar(user, mensagem=True)
     plataforma = plataforma_de(uid)
-    # com as duas lives ligadas, a janela sempre mostra de onde veio
+    # com mais de uma live ligada, a janela sempre mostra de onde veio
     origem = f"[{NOME_PLATAFORMA[plataforma]}] " if len(plataformas) > 1 else ""
     if silenciado(uid, dono):
         eventos.log(f"{origem}{nome} (silenciado): {comentario}", "chat")
@@ -234,4 +258,4 @@ def comentario_repetido_ou_antigo(event) -> bool:
         criada /= 1000
     # folga de 1 minuto para o relógio do computador não bater certinho com o do TikTok
     return 0 < criada < INICIO.timestamp() - 60
-trava_chat = threading.RLock()  # TikTok, Twitch e os atalhos chegam cada um na sua thread: um de cada vez
+trava_chat = threading.RLock()  # TikTok, Twitch, YouTube e os atalhos chegam cada um na sua thread: um de cada vez

@@ -26,7 +26,7 @@ OUTROS_NOMES_TECLA = {"space": "espaco", "espaço": "espaco", "up": "cima", "dow
 WM_HOTKEY, WM_TROCAR_ATALHO = 0x0312, 0x8001  # 0x8001 = WM_APP + 1: aviso nosso para trocar as teclas
 id_thread_atalho = None
 _iniciou = threading.Event()
-DONO = ""  # você no TikTok (ou "twitch:seu_canal"): os atalhos mandam os comandos como se fosse você no chat
+DONO = ""  # você no TikTok (ou "twitch:seu_canal", "youtube:seu_canal"): os atalhos mandam os comandos como se fosse você no chat
 
 
 def nome_do_atalho(texto: str):
