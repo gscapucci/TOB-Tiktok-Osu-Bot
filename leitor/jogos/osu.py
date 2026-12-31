@@ -126,7 +126,7 @@ def mandar_no_osu(texto: str) -> str:
     nick = MODULO.opcao("osu_usuario").strip().replace(" ", "_")  # no IRC do osu! os espaços do nome viram _
     with trava_irc:
         if irc is not None and (irc_nick, irc_senha) != (nick, MODULO.opcao("osu_irc_senha").strip()):
-            # trocou o nome ou a senha na página: entra de novo com os novos
+            # trocou o nome ou a senha no app: entra de novo com os novos
             fechar_irc()
         for _ in range(2):  # se a conexão tinha caído sem avisar, entra de novo e tenta mais uma vez
             if irc is None:
@@ -175,6 +175,20 @@ JOGANDO = 2             # número do estado "play" no tosu
 recorde = None          # melhor jogada da live: {"pp", "mapa", "mods"}
 
 
+tosu_aberto = None  # o tosu que o programa abriu (o que você abriu na mão não é fechado)
+
+
+def fechar_tosu():
+    global tosu_aberto
+    if tosu_aberto is not None and tosu_aberto.poll() is None:
+        try:
+            tosu_aberto.terminate()
+            eventos.log("[tosu fechado]")
+        except OSError:
+            pass
+    tosu_aberto = None
+
+
 def abrir_tosu():
     """Abre o tosu\\tosu.exe, se ele estiver na pasta e ainda não estiver aberto."""
     exe = os.path.join(config.PASTA, "tosu", "tosu.exe")
@@ -184,14 +198,16 @@ def abrir_tosu():
     try:
         # em bytes: a resposta vem acentuada ("INFORMAÇÕES: ...") numa codificação que muda de PC para PC
         lista = subprocess.run(["tasklist", "/fi", "imagename eq tosu.exe", "/fo", "csv", "/nh"],
-                               capture_output=True, timeout=10).stdout.decode("ascii", "ignore")
+                               capture_output=True, timeout=10,
+                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout.decode("ascii", "ignore")
     except (OSError, subprocess.SubprocessError):
         lista = ""
     if "tosu.exe" in lista.lower():
         return  # já está aberto (por você ou por outra vez que o programa abriu)
     try:
         # janela própria: o Ctrl+C daqui não fecha o tosu, e o que ele escreve não se mistura com o chat
-        subprocess.Popen([exe], cwd=os.path.dirname(exe), creationflags=subprocess.CREATE_NEW_CONSOLE)
+        global tosu_aberto
+        tosu_aberto = subprocess.Popen([exe], cwd=os.path.dirname(exe), creationflags=subprocess.CREATE_NEW_CONSOLE)
         eventos.log("[tosu aberto]")
     except OSError as e:
         eventos.log(f"*** Não consegui abrir o tosu ({e}). Abra o tosu\\tosu.exe na mão.")
@@ -362,6 +378,7 @@ class Osu(ModuloJogo):
         if self._parar is not None:
             self._parar.set()
         fechar_irc()
+        fechar_tosu()  # só se foi o programa que abriu
 
     def entender_pedido(self, texto: str) -> dict:
         return {"url": link_do_pedido(texto)}

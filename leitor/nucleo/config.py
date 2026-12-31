@@ -7,7 +7,7 @@ import sys
 import threading
 
 # ---------------- Configurações ----------------
-# Estes são os valores padrão. Para mudar, use a página de configurações ou edite o
+# Estes são os valores padrão. Para mudar, use o app ou edite o
 # config.json ao lado do programa (ele é criado sozinho na primeira vez que o programa abre).
 TIKTOK_USUARIO = ""     # seu usuário do TikTok, sem @ (perguntado e guardado na primeira vez)
 TWITCH_CANAL = ""       # o seu canal da Twitch (o que vem depois de twitch.tv/). Com os dois, lê as duas lives juntas
@@ -94,7 +94,7 @@ COMANDOS_DESATIVADOS = []  # comandos desligados, sem o "!". ex.: ["copiar", "to
 # jogo na frente (só no Windows). O comando pode ter o que vem depois dele ("volume 50") e pode ser um som ("ai").
 # Teclas: "ctrl+alt+n", "ctrl+shift+p", "pause", "ctrl+num5", "f13"... O jogo não recebe essas teclas: use as que
 # você não usa nele. ex.: {"ctrl+alt+n": "proximo", "ctrl+alt+m": "mudo", "ctrl+alt+cima": "volume +10"}
-ATALHOS = {"ctrl+alt+n": "proximo"}
+ATALHOS = {"ctrl+alt+n": "proximo", "ctrl+alt+p": "pular"}
 
 # Jogo com suporte especial (pasta jogos): "nenhum" (funciona com qualquer jogo) ou "osu" (osu!).
 JOGO = "nenhum"
@@ -107,30 +107,25 @@ JOGO = "nenhum"
 JOGOS = {"osu": {"avisar_mapa": True, "avisar_recorde": True, "tosu_url": "http://127.0.0.1:24050/json/v2",
                  "osu_usuario": "", "osu_irc_senha": ""}}
 
-# Página de configurações (estas duas só valem quando o programa abre de novo)
-WEB_PORTA = 8765        # http://localhost:8765 ; 0 desliga a página
-WEB_REDE_LOCAL = False  # True: abre também no celular/outro PC da mesma rede (qualquer um nela pode mexer)
-ABRIR_PAGINA = True     # abrir a página no navegador quando o programa começa
-
 # ---------------- Registro de quem entrou / mensagens ----------------
 # Pasta do programa: a do .exe quando empacotado, senão a que tem o leitor_chat.py e a pasta leitor
 PASTA = os.path.dirname(sys.executable if getattr(sys, "frozen", False) else
                         os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # leitor\nucleo\ -> a pasta
 PASTA_REGISTROS = os.path.join(PASTA, "registros")
 ARQUIVO_CONFIG = os.path.join(PASTA, "config.json")
-PASTA_SONS = os.path.join(PASTA, "sons")  # onde ficam os arquivos dos SONS (a página grava aqui)
+PASTA_SONS = os.path.join(PASTA, "sons")  # onde ficam os arquivos dos SONS (o app copia para cá)
 
 # nome no config.json -> variável aqui do programa
 OPCOES = {nome.lower(): nome for nome in (
     "TIKTOK_USUARIO", "TWITCH_CANAL", "VOZ", "SERVIDOR_VOZ", "CHAVE_AZURE", "REGIAO_AZURE", "CHAVE_GOOGLE", "VOZ_GOOGLE",
     "CHAVE_ELEVENLABS", "VOZ_ELEVENLABS", "CHAVE_OPENAI", "VOZ_OPENAI", "VOZ_PIPER", "VOZ_KOKORO", "VELOCIDADE", "VOLUME", "LER_NOME", "LER_PLATAFORMA", "TAMANHO_MAXIMO", "FILA_MAXIMA", "PALAVRAS_BLOQUEADAS",
     "USUARIOS_SILENCIADOS", "PREFIXO", "MODERADORES", "ESPERA_COMANDO", "ESPERA_SOM", "SONS", "PRESENTES", "METAS_CURTIDAS", "PEDIDOS_MAXIMOS", "PEDIDOS_POR_PESSOA", "FILA_PEDIDOS", "PEDIR_COM_PRESENTE", "PRESENTE_GERAL_LIVES", "COMANDOS_DESATIVADOS", "ATALHOS",
-    "JOGO", "JOGOS", "WEB_PORTA", "WEB_REDE_LOCAL", "ABRIR_PAGINA")}
-OPCOES_ANTIGAS = ("janela_pedidos", "atalho_proximo")  # opções de versões anteriores: ignoradas sem aviso
+    "JOGO", "JOGOS")}
+OPCOES_ANTIGAS = ("janela_pedidos", "atalho_proximo", "web_porta", "web_rede_local", "abrir_pagina")  # opções de versões anteriores: ignoradas sem aviso
 # (o atalho_proximo virou um dos ATALHOS: carregar_config passa ele para lá)
 # opções do osu! de antes dos módulos de jogo: carregar_config passa elas para "jogos": {"osu": {...}}
 ANTIGAS_OSU = ("tosu_url", "avisar_mapa", "avisar_recorde", "osu_usuario", "osu_irc_senha")
-SECRETAS = ("chave_azure", "chave_google", "chave_elevenlabs", "chave_openai")  # a página nunca
+SECRETAS = ("chave_azure", "chave_google", "chave_elevenlabs", "chave_openai")  # o app nunca
 # mostra: só diz se tem uma salva e deixa trocar
 SERVIDORES_VOZ = {"gratis": "Microsoft grátis", "azure": "Azure", "google": "Google", "elevenlabs": "ElevenLabs",
                   "openai": "OpenAI", "piper": "Piper", "kokoro": "Kokoro"}  # servidor -> nome falado
@@ -138,7 +133,7 @@ DO_SERVIDOR = {"gratis": "da Microsoft", "azure": "da Azure", "google": "do Goog
                "openai": "da OpenAI", "piper": "do Piper", "kokoro": "do Kokoro"}  # "a chave da Azure", "a voz do Google"
 VOZES_LOCAIS = {"piper": ("faber", "cadu", "jeff"), "kokoro": ("pf_dora", "pm_alex", "pm_santa")}
 LIMITES = {"VELOCIDADE": (-10, 10), "VOLUME": (0, 100), "TAMANHO_MAXIMO": (1, None), "FILA_MAXIMA": (1, None),
-           "ESPERA_COMANDO": (0, None), "ESPERA_SOM": (0, None), "PEDIDOS_MAXIMOS": (1, None), "PEDIDOS_POR_PESSOA": (0, None), "PRESENTE_GERAL_LIVES": (0, None), "WEB_PORTA": (0, 65535)}
+           "ESPERA_COMANDO": (0, None), "ESPERA_SOM": (0, None), "PEDIDOS_MAXIMOS": (1, None), "PEDIDOS_POR_PESSOA": (0, None), "PRESENTE_GERAL_LIVES": (0, None)}
 
 
 def config_atual() -> dict:
@@ -150,11 +145,11 @@ def salvar_config():
         json.dump(config_atual(), f, ensure_ascii=False, indent=2)
 
 
-trava_config = threading.Lock()  # o chat e a página podem mudar as configurações ao mesmo tempo
+trava_config = threading.Lock()  # o chat e o app podem mudar as configurações ao mesmo tempo
 
 
 def mudar_config(mudancas: dict) -> list:
-    """Aplica as mudanças (do chat ou da página) e grava no config.json. Devolve os avisos."""
+    """Aplica as mudanças (do chat ou do app) e grava no config.json. Devolve os avisos."""
     with trava_config:
         avisos = aplicar_config(mudancas)
         comandos.mover_sons_desligados()
@@ -173,7 +168,7 @@ def mudar_config(mudancas: dict) -> list:
 
 
 def aplicar_config(config: dict) -> list:
-    """Confere e aplica as opções (do config.json ou da página). Devolve os avisos do que não deu."""
+    """Confere e aplica as opções (do config.json ou do app). Devolve os avisos do que não deu."""
     avisos = []
     for chave, valor in config.items():
         nome = OPCOES.get(chave.lower())

@@ -11,6 +11,9 @@ espeakng-loader==0.2.4
 # o kokoro-onnx==0.6.1 é instalado pelo instalar.bat à parte: ele diz que só aceita Python até o 3.13,
 # mas funciona no 3.14 (testado)
 
+# A janela do app (Qt)
+PySide6_Essentials==6.12.1
+
 # Para gerar o LeitorChat.exe (gerar_exe.bat)
 pyinstaller==6.22.3
 

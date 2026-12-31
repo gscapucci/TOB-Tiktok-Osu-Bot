@@ -15,6 +15,11 @@ from leitor.nucleo import eventos
 from leitor.nucleo import chat
 from leitor.nucleo import config
 
+# O numpy (usado pelo Piper e pelo Kokoro) reserva uns 220 MB para fazer contas em vários núcleos, que aqui
+# não servem para nada: quem gera a voz é o onnxruntime, que tem as threads dele. Vale só se vier antes
+# do primeiro import do numpy.
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+
 
 # ------------------------------------------------
 
@@ -23,6 +28,8 @@ from leitor.nucleo import config
 fila_avisos = deque()   # textos
 fila_chat = deque()     # (usuário em minúsculo, texto)
 tem_fala = threading.Condition()
+falando = False             # a voz está numa fala (baixando ou tocando)
+pular = threading.Event()   # !pular: o narrador larga a fala de agora e vai para a próxima
 
 
 def tocar_mp3(caminho: str, enquanto=None, volume=100):
@@ -40,7 +47,7 @@ def tocar_mp3(caminho: str, enquanto=None, volume=100):
             return
         mci("play fala", None, 0, None)
         estado = ctypes.create_unicode_buffer(32)
-        while True:
+        while not pular.is_set():
             enquanto()
             if mci("status fala mode", estado, 32, None) or estado.value not in ("playing", "seeking"):
                 break
@@ -186,8 +193,12 @@ def preparar_voz_local(servidor: str, voz: str):
             os.makedirs(PASTA_VOZES, exist_ok=True)
             for arquivo, url in faltando.items():
                 baixar_arquivo(url, os.path.join(PASTA_VOZES, arquivo))
+        if chave != chave_voz_local(*voz_em_uso()):
+            return  # trocou de voz enquanto baixava: não precisa abrir
         modelo = carregar_voz_local(servidor, voz)
         with trava_voz_local:
+            if chave != chave_voz_local(*voz_em_uso()):
+                return  # trocou de voz enquanto abria: não fica na memória
             vozes_locais[chave] = (modelo, threading.Lock())
         eventos.log(f"[voz do {nome} pronta]")
     except ImportError as e:
@@ -216,8 +227,19 @@ def voz_local(servidor: str, voz: str) -> tuple:
     raise VozPreparando()
 
 
+def soltar_vozes_locais():
+    """Tira da memória as vozes do PC que não estão mais em uso (cada uma ocupa mais de 100 MB).
+    Se uma delas ainda estiver gerando uma fala, ela termina antes de sair."""
+    with trava_voz_local:
+        em_uso = chave_voz_local(*voz_em_uso())
+        for chave in [c for c in vozes_locais if c != em_uso]:
+            del vozes_locais[chave]
+
+
 def adiantar_voz_local():
-    """Com o Piper ou o Kokoro escolhido, já começa a baixar e abrir a voz, sem esperar a primeira mensagem."""
+    """Com o Piper ou o Kokoro escolhido, já começa a baixar e abrir a voz, sem esperar a primeira mensagem.
+    A voz do PC que estava antes sai da memória."""
+    soltar_vozes_locais()
     servidor, voz = voz_em_uso()
     if servidor in config.VOZES_LOCAIS:
         try:
@@ -259,7 +281,7 @@ def pedir_voz_paga(servidor: str, voz: str, texto: str, velocidade: int) -> byte
              "openai": config.CHAVE_OPENAI}[servidor]
     nome, do = config.SERVIDORES_VOZ[servidor], config.DO_SERVIDOR[servidor]
     if not chave:
-        raise ErroDeConta(f"falta a chave {do} (na página, em Voz, ou \"chave_{servidor}\" no config.json)")
+        raise ErroDeConta(f"falta a chave {do} (em Configurações > Voz)")
     if not voz:
         raise ErroDeConta(f"falta escolher a voz {do}")
     if servidor == "azure":
@@ -327,7 +349,7 @@ def narrador():
     import glob
     import itertools
     import tempfile
-    from concurrent.futures import ThreadPoolExecutor
+    from concurrent.futures import ThreadPoolExecutor, wait
     import edge_tts
     from edge_tts.exceptions import NoAudioReceived
 
@@ -344,11 +366,17 @@ def narrador():
 
     def falar_windows(frase: str):
         nonlocal sapi
+        if pular.is_set():
+            return
         if sapi is None:
             sapi = voz_windows()
         sapi.Rate = config.VELOCIDADE
         sapi.Volume = config.VOLUME
-        sapi.Speak(frase)
+        sapi.Speak(frase, 1)  # 1 = não espera terminar, para o !pular poder cortar
+        while not sapi.WaitUntilDone(50):
+            if pular.is_set():
+                sapi.Speak("", 3)  # 2 = joga fora o que estava falando
+                return
 
     def baixar(texto: str, servidor: str, voz: str, velocidade: int) -> str:
         """O serviço grátis da Microsoft falha à toa em cerca de 1 a cada 10 pedidos (conexão recusada,
@@ -427,6 +455,12 @@ def narrador():
                 continue
             servidor = config.DO_SERVIDOR[voz_em_uso()[0]]
             fala = preparadas.pop(chave(texto), None) or baixador.submit(baixar, *chave(texto))
+            while not wait([fala], timeout=0.05).done:
+                if pular.is_set():
+                    break
+            if pular.is_set():
+                descartar(fala)
+                continue
             try:
                 caminho = fala.result()
             except VozPreparando:
@@ -438,7 +472,7 @@ def narrador():
                 caminho = None
                 if not baixando:
                     limite = time.time() + ESPERA_ABRIR_VOZ_LOCAL
-                    while caminho is None and time.time() < limite:
+                    while caminho is None and time.time() < limite and not pular.is_set():
                         time.sleep(0.2)
                         try:
                             caminho = baixar(*chave(texto))
@@ -477,7 +511,7 @@ def narrador():
                     elif isinstance(e, ErroDeConta):
                         eventos.log(f"*** A voz {servidor} não funcionou: {e}\n*** Usando a voz do Windows e "
                               f"tentando de novo a cada {PAUSA_VOZ_NEURAL} segundos (ou assim que mudar a chave).")
-                        falar_windows(f"A voz {servidor} não funcionou. Confira a chave na página. "
+                        falar_windows(f"A voz {servidor} não funcionou. Confira a chave nas configurações. "
                                       "Vou usar a voz do Windows.")
                     else:
                         eventos.log(f"*** A voz {servidor} falhou ({type(e).__name__}: {e}). Usando a voz do "
@@ -522,10 +556,22 @@ def falar_chat(uid: str, texto: str):
 def proxima_fala():
     """Espera ter algo para falar e devolve: primeiro as respostas e os avisos, depois o chat.
     Um som vem como ("som", arquivo, volume); o resto é o texto."""
+    global falando
     with tem_fala:
+        falando = False
         while not fila_avisos and not fila_chat:
             tem_fala.wait()
+        falando = True
+        pular.clear()  # o !pular vale só para a fala que estava tocando
         return fila_avisos.popleft() if fila_avisos else fila_chat.popleft()[1]
+
+
+def pular_fala() -> bool:
+    """!pular: corta a fala (ou o som) de agora; a fila continua. False se a voz não estava falando nada."""
+    with tem_fala:
+        if falando:
+            pular.set()
+        return falando
 
 
 def limpar_fila():
@@ -545,3 +591,12 @@ def esquecer_silenciados():
 
 # ---------------- Comandos do chat ----------------
 pausado = False         # !mudo / !voltar
+
+
+def mudar_mudo(pausar: bool):
+    """!mudo (pausar=True) e !voltar, também pelos botões do app."""
+    global pausado
+    pausado = pausar
+    if pausar:
+        limpar_fila()
+    eventos.emitir("estado", "mudo", pausar)

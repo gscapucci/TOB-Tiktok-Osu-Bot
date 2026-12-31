@@ -25,6 +25,7 @@ OUTROS_NOMES_TECLA = {"space": "espaco", "espaço": "espaco", "up": "cima", "dow
                       "right": "direita"}
 WM_HOTKEY, WM_TROCAR_ATALHO = 0x0312, 0x8001  # 0x8001 = WM_APP + 1: aviso nosso para trocar as teclas
 id_thread_atalho = None
+_iniciou = threading.Event()
 DONO = ""  # você no TikTok (ou "twitch:seu_canal"): os atalhos mandam os comandos como se fosse você no chat
 
 
@@ -56,7 +57,7 @@ def comando_do_atalho(texto: str) -> str:
 
 
 def conferir_atalhos(atalhos: dict) -> tuple:
-    """Confere os ATALHOS do config.json ou da página. Devolve (atalhos, avisos)."""
+    """Confere os ATALHOS do config.json ou do app. Devolve (atalhos, avisos)."""
     certos, avisos = {}, []
     for tecla, comando in atalhos.items():
         nome = nome_do_atalho(tecla)
@@ -107,11 +108,11 @@ def usar_atalho(tecla: str, comando: str):
             eventos.log(f"*** O atalho {tecla} toca o som {config.PREFIXO}{cmd}, mas o arquivo dele não está na pasta sons.")
         else:
             eventos.log(f"*** O atalho {tecla} manda {config.PREFIXO}{comando}, mas não existe esse comando nem esse som. "
-                  "Troque na página ou no config.json (atalhos).")
+                  "Troque em Comandos e atalhos.")
 
 
 def vigia_atalho():
-    """Espera os ATALHOS. Quando eles mudam (página ou config), mudar_config avisa e ele troca as teclas."""
+    """Espera os ATALHOS. Quando eles mudam (app ou chat), mudar_config avisa e ele troca as teclas."""
     global id_thread_atalho
     import ctypes
     from ctypes import wintypes
@@ -139,7 +140,7 @@ def vigia_atalho():
             eventos.log("Atalhos de teclado: " + ", ".join(f"{t} = {config.PREFIXO}{c}" for t, c in registrados.values()))
         if ocupadas:
             eventos.log(f"*** Não consegui usar {'a tecla' if len(ocupadas) == 1 else 'as teclas'} {', '.join(ocupadas)}: "
-                  "outro programa já usa. Escolha outra na página ou no config.json (atalhos).")
+                  "outro programa já usa. Escolha outra em Comandos e atalhos.")
 
     registrar_atalhos()
     while user32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
@@ -160,7 +161,9 @@ def trocar_atalho():
 
 
 def iniciar_atalho(dono: str):
+    """Os atalhos mandam os comandos como o dono (você). A thread das teclas começa uma vez só."""
     global DONO
     DONO = dono
-    if sys.platform == "win32":
-        threading.Thread(target=vigia_atalho, daemon=True).start()
+    if sys.platform == "win32" and not _iniciou.is_set():
+        _iniciou.set()
+        threading.Thread(target=vigia_atalho, daemon=True, name="atalhos").start()

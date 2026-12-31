@@ -11,27 +11,24 @@ ANTES DE TUDO
 
 COMO USAR EM CADA LIVE
   1. Abra o osu!
-  2. Abra o LeitorChat.exe. Na primeira vez, digite seu usuário do TikTok, sem o @,
-     na janela ou na página de configurações que abre junto.
-     Ele fica guardado: das próximas vezes o programa entra sozinho em 5 segundos.
-     (ele abre o tosu sozinho, numa janela separada, se ainda não estiver aberto)
+  2. Abra o LeitorChat.exe. Na primeira vez ele pergunta o seu usuário do TikTok (sem o @),
+     o canal da Twitch e o jogo. Fica guardado: das próximas vezes ele conecta sozinho.
+     (com o osu! escolhido, ele abre o tosu sozinho, numa janela separada)
   3. Comece a live no TikTok (antes ou depois de abrir o programa, tanto faz)
 
   Se a live ainda não começou, o programa espera e conecta sozinho.
   Se a conexão cair no meio da live, ele avisa pela voz e volta sozinho.
 
-  Para encerrar: Ctrl+C na janela do programa e depois Enter.
+  Para encerrar, feche a janela: a planilha da live é salva nessa hora.
 
   TWITCH: o programa também lê o chat da Twitch, sozinho ou junto com o TikTok.
-  Na primeira vez ele pergunta o canal (o que vem depois de twitch.tv/); Enter pula.
+  Na primeira vez ele pergunta o canal (o que vem depois de twitch.tv/); deixe vazio para pular.
   Tudo funciona igual. Quem é da Twitch aparece como twitch:fulano (nos moderadores,
   silenciados e apelidos). Bits, Sub e Sub de presente são os presentes da Twitch.
   Para a voz falar de onde veio a mensagem: !plataforma (ou ler_plataforma).
 
-  Para testar sem estar ao vivo, aperte T na contagem ao abrir
-  (ou digite "teste" no lugar do usuário). Para trocar de usuário, aperte U.
-  O que você digitar na janela entra como mensagem do chat
-  ("Fulano: oi" manda como outra pessoa; "sair" fecha).
+  Para testar sem estar ao vivo, clique em "Modo de teste", na tela Ao vivo. O que você
+  escrever na caixa de baixo entra como mensagem do chat ("Fulano: oi" manda como outra pessoa).
 
   Na primeira vez, o Windows pode avisar "O Windows protegeu o computador".
   Clique em "Mais informações" e depois em "Executar assim mesmo".
@@ -62,6 +59,7 @@ COMANDOS DO CHAT
   Você e os moderadores:
   !mudo                  para de ler o chat
   !voltar                volta a ler o chat
+  !pular                 corta o que a voz está falando agora (atalho Ctrl+Alt+P) (!pula)
   !limpar                apaga as mensagens que esperavam para ser lidas
   !apelido <usuário> <apelido>   a voz passa a chamar a pessoa pelo apelido (!ap)
   !copiar <texto>        copia o texto para o seu Ctrl+C
@@ -99,19 +97,14 @@ COMANDOS DO CHAT
   !desmod <usuário>      tira alguém dos moderadores
 
   O que os comandos de você e dos mods mudam fica gravado, menos !mudo,
-  !voltar, !limpar, !copiar e os de pedidos, que valem até fechar o programa.
+  !voltar, !pular, !limpar, !copiar e os de pedidos, que valem até fechar o programa.
 
 
 CONFIGURAÇÕES
-  Com o programa aberto, entre em http://localhost:8765 no navegador
-  (ela abre sozinha quando o programa começa). No topo está o link da
-  fila de pedidos, com o botão "Copiar o link da fila".
-  Mude o que quiser e clique em Salvar: vale na hora, sem reabrir.
+  Tudo se muda nas telas do programa: cada campo grava sozinho e vale na hora.
 
-  Elas ficam gravadas no arquivo config.json, que também dá para editar
-  no Bloco de Notas (salve e abra o programa de novo).
-  As seções 8 e 9 do guia em PDF explicam cada opção e como abrir
-  a página pelo celular.
+  Fica no arquivo config.json, que também dá para editar no Bloco de Notas
+  (salve e abra o programa de novo).
 
   O que é cada opção do config.json:
   tiktok_usuario         seu usuário do TikTok, sem @ (guardado na primeira vez que você digita)
@@ -120,7 +113,7 @@ CONFIGURAÇÕES
                          "pt-BR-AntonioNeural", "pt-PT-RaquelNeural", "pt-PT-DuarteNeural"
                          ou "windows" (funciona sem internet). Também há vozes de outros
                          países com sotaque, como "en-US-AvaMultilingualNeural" e
-                         "it-IT-GiuseppeMultilingualNeural" (lista na página de configurações)
+                         "it-IT-GiuseppeMultilingualNeural" (lista em Configurações)
   servidor_voz           quem gera a voz:
                            "gratis"     Microsoft grátis, sem cadastro (o padrão; usa a "voz" acima)
                            "piper"      grátis, roda no seu PC, sem internet. Leve, um pouco robótica
@@ -131,13 +124,13 @@ CONFIGURAÇÕES
                            "google", "elevenlabs", "openai"   com a SUA chave
                          Piper e Kokoro baixam a voz na primeira vez (pasta vozes, 60 a 120 MB).
                          Nos com chave, a cobrança é na sua conta (todos têm cota grátis por mês).
-                         Mais fácil pela página, que explica onde pegar cada chave e tem o
+                         Mais fácil em Configurações, que explica onde pegar cada chave e tem o
                          botão "Testar a voz". Se o servidor falhar, sai a voz do Windows.
   voz_piper              voz do Piper: "faber", "cadu" ou "jeff"
   voz_kokoro             voz do Kokoro: "pf_dora" (feminina), "pm_alex" ou "pm_santa"
   chave_azure, regiao_azure, chave_google, voz_google, chave_elevenlabs, voz_elevenlabs,
   chave_openai, voz_openai
-                         a chave e a voz de cada servidor pago (a página nunca mostra as chaves)
+                         a chave e a voz de cada servidor pago (o programa nunca mostra as chaves)
   velocidade             velocidade da voz, de -10 (lenta) a 10 (rápida)
   volume                 volume da voz, de 0 a 100
   ler_nome               true: fala "Fulano disse: ..." antes da mensagem; false: só a mensagem
@@ -157,18 +150,18 @@ CONFIGURAÇÕES
                          Já vem com !ai, !ban, !banido, !cano, !quecano, !zap e !fah.
                          ex.: "sons": {"ai": {"arquivo": "ai.mp3", "volume": 100, "ligado": true},
                                        "zap": {"arquivo": "zap.mp3", "volume": 40, "ligado": false}}
-                         Mais fácil: na página de configurações, em Sons, escolha o arquivo
-                         e clique em Adicionar (ela copia o arquivo e grava aqui).
-                         Lá cada som também tem a caixinha de ligado e a barrinha de volume.
+                         Mais fácil: no programa, em Sons e presentes, clique em
+                         Adicionar som (ele copia o arquivo e grava aqui).
+                         Lá cada som também tem a caixinha de ligado e o volume.
   presentes              qual som toca quando alguém manda cada presente na live: o nome do
                          presente (como aparece na janela) e o som, sem !.
                          ex.: "presentes": {"Rose": "fah", "Finger Heart": "zap"}
                          Numa sequência (combo) toca uma vez. Não espera o espera_som e toca
-                         mesmo com o som desligado. Mais fácil: na página, em Presentes.
+                         mesmo com o som desligado. Mais fácil: em Sons e presentes.
   metas_curtidas         só no TikTok: qual som toca a cada tantas curtidas na live.
                          ex.: "metas_curtidas": {"100": "ai", "1000": "fah"} toca o !ai a cada
                          100 curtidas e o !fah a cada 1000 (as duas juntas: só a maior).
-                         Mais fácil: na página, em Metas de curtidas.
+                         Mais fácil: em Sons e presentes.
   pedidos_maximos        quantos pedidos de mapas cabem na fila
   pedidos_por_pessoa     quantos pedidos cada pessoa pode ter na fila (0 = sem limite;
                          não vale para você e os mods)
@@ -180,7 +173,7 @@ CONFIGURAÇÕES
   presente_geral_lives   depois de quantas lives sem a pessoa pedir os pedidos dela vão
                          para o geral, e qualquer um usa com !pedir (0 = nunca; vem 0)
   atalhos                teclas que fazem o mesmo que um comando no chat, sem sair do jogo.
-                         Vem {"ctrl+alt+n": "proximo"}; ex.: {"ctrl+alt+n": "proximo",
+                         Vem {"ctrl+alt+n": "proximo", "ctrl+alt+p": "pular"}; ex.: {"ctrl+alt+n": "proximo",
                          "ctrl+alt+m": "mudo", "ctrl+alt+cima": "volume +10",
                          "ctrl+alt+baixo": "volume -10", "ctrl+alt+a": "ai"}.
                          Vale qualquer comando ou som. O jogo não recebe essas teclas.
@@ -190,12 +183,7 @@ CONFIGURAÇÕES
   avisar_recorde         true: fala quando você bate o recorde de PP da live
   osu_usuario            seu nome no osu! (para o !proximo mandar o pedido no seu chat do osu!)
   osu_irc_senha          senha de IRC, NÃO a da conta: osu.ppy.sh > Configurações > Legacy API.
-                         Também dá para trocar na página (ela nunca mostra a salva)
-  web_porta              porta da página de configurações (0 desliga). Vale ao reabrir
-  web_rede_local         true: a página abre também no celular/outro PC da mesma rede.
-                         Vale ao reabrir
-  abrir_pagina           true: abre a página de configurações no navegador quando o
-                         programa começa
+                         Também dá para trocar em Configurações (ele nunca mostra a salva)
 
   No config.json: textos entre aspas, true/false em minúsculo, vírgula no fim
   de cada linha menos a última, e nada de comentários.
@@ -217,10 +205,8 @@ ARQUIVOS
   apelidos.txt  apelidos que a voz usa
   vozes\        as vozes do Piper e do Kokoro, se você usar (baixadas na primeira vez)
   sons\         os arquivos dos sons (qual comando toca cada um fica no config.json)
-  pedidos.txt   fila de pedidos de mapas. Para mostrar na live com fundo transparente
-                (só na primeira vez): no topo da página de configurações, clique em
-                "Copiar o link da fila"; no TikTok LIVE Studio, adicione uma fonte de
-                link e cole. O link também aparece na janela do programa.
+  pedidos.txt   fila de pedidos. Para mostrar na live: em Pedidos, clique em "Janela da fila"
+                e adicione uma captura dessa janela no TikTok LIVE Studio ou no OBS.
 
 
 ATUALIZAR PARA UMA VERSÃO NOVA

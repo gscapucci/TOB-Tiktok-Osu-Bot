@@ -222,6 +222,27 @@ def proximo_pedido():
         fala.falar(f"Próximo pedido, de {p['nome']}: {chat.limpar(p['texto'])}. Faltam {len(pedidos)}.")
 
 
+def remover(posicao: int):
+    """Tira da fila o pedido da posição (1 = o primeiro), sem atender. Devolve o pedido, ou None."""
+    with trava_proximo:
+        if not 1 <= posicao <= len(pedidos):
+            return None
+        p = pedidos.pop(posicao - 1)
+        salvar_pedidos()
+    devolver_credito(p)
+    eventos.log(f"[pedido removido, de {p['nome']}: {p['texto']}]")
+    return p
+
+
+def zerar():
+    with trava_proximo:
+        tirados = list(pedidos)
+        pedidos.clear()
+        salvar_pedidos()
+    for p in tirados:
+        devolver_credito(p)
+
+
 def avisar_geral(foram: int):
     if foram:
         fala.falar(f"{foram} {'pedido' if foram == 1 else 'pedidos'} de presente que ninguém usou "

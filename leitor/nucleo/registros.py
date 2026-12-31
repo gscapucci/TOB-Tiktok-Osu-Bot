@@ -16,6 +16,7 @@ from leitor.nucleo import config
 pessoas = {}  # unique_id -> {"nome", "entrou", "mensagens"}
 trava = threading.Lock()
 mudou = False
+arquivo_atual = ""  # a planilha desta vez que o app abriu (criada ao conectar na live)
 
 
 def registrar(user, mensagem=False):

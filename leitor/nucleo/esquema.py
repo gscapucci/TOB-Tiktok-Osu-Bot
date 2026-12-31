@@ -2,7 +2,7 @@
 
 O tipo do campo vem do valor padrão em config.py (bool = caixinha, int = número, list = uma por linha,
 str = texto). Sons, presentes, metas de curtidas, atalhos, comandos desligados e as opções do jogo têm
-telas próprias no app (as do jogo vêm do módulo dele, em jogos\\).
+telas próprias (as do jogo vêm do módulo dele, em jogos\\).
 """
 
 from dataclasses import dataclass
@@ -127,7 +127,7 @@ CAMPOS = (
           "No chat: !porpessoa 2."),
     Campo("fila_pedidos", PEDIDOS, "Usar fila de pedidos",
           "Só nos jogos que recebem pedidos (osu!). Desligado: cada pedido vai direto para o jogo e a voz não "
-          "anuncia. No chat: !filapedidos."),
+          "anuncia. No chat: !filapedidos.", mostrar_se=("jogo", ("osu",))),
     Campo("pedir_com_presente", PEDIDOS, "Pedir só com presente",
           "Cada presente que a pessoa manda vale um pedido (numa sequência, cada presente conta). Se o pedido sair da "
           "fila sem ser atendido, a pessoa pode pedir de novo. O que cada um ainda pode pedir fica guardado, mesmo "
@@ -138,6 +138,5 @@ CAMPOS = (
 )
 
 POR_CHAVE = {c.chave: c for c in CAMPOS}
-# opções que não estão no esquema porque têm tela própria no app (ou saem quando o app substituir a página)
+# opções que não estão no esquema porque têm tela própria
 TELAS_PROPRIAS = ("jogo", "jogos", "sons", "presentes", "metas_curtidas", "atalhos", "comandos_desativados")
-DA_PAGINA = ("web_porta", "web_rede_local", "abrir_pagina")

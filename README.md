@@ -22,29 +22,31 @@ e se conecta ao osu! (via tosu) para falar sobre o mapa, o PP e o seu perfil.
 
 ## 1. Como abrir
 
-1. Abra o **osu!**
-2. Abra o **LeitorChat.exe** (ou o `iniciar.bat`). Na primeira vez, digite seu usuário do TikTok,
-   sem o @, na janela ou na página de configurações (a que abrir primeiro vale): ele fica guardado e, das próximas vezes, o programa entra sozinho depois de 5 segundos
-   (nessa contagem, **T** abre o modo de teste e **U** troca de usuário)
-3. **Comece a live** no TikTok, antes ou depois de abrir o programa, tanto faz
+1. Abra o **osu!** (se for jogar ele; o programa funciona com qualquer jogo)
+2. Abra o **LeitorChat.exe** (ou o `iniciar.bat`). Na primeira vez ele pergunta o seu usuário do TikTok, o canal da
+   Twitch e o jogo; tudo fica guardado e, das próximas vezes, ele conecta sozinho
+3. **Comece a live**, antes ou depois de abrir o programa, tanto faz
+
+O menu do lado esquerdo tem cinco telas: **Ao vivo** (conexões, chat e modo de teste), **Pedidos**, **Sons e
+presentes**, **Comandos e atalhos** e **Configurações**. Só um Leitor de Chat pode ficar aberto por vez.
 
 O programa abre o **tosu** (`tosu\tosu.exe`) sozinho, numa janela separada, se ele ainda
-não estiver aberto. Fechar o programa não fecha o tosu.
+não estiver aberto, e fecha ele junto no final (se foi o programa que abriu).
 
 > Se a live ainda não começou, o programa espera e conecta sozinho quando ela começar.
 > Se a conexão cair no meio da live, ele avisa pela voz e volta sozinho
 > ("Voltei a ler o chat da live."). Nenhuma mensagem é lida duas vezes.
-> Para fechar: **Ctrl+C** na janela, depois **Enter**.
+> Para fechar: feche a janela. A planilha da live é salva nessa hora.
 >
 > O usuário do TikTok fica em `tiktok_usuario` no `config.json`, e também dá para trocar
-> na página de configurações (vale quando o programa abre de novo).
+> em **Configurações** (depois, clique em **Conectar de novo**).
 
 ### Twitch
 
 O programa também lê o chat da **Twitch**, sozinho ou junto com o TikTok (para quem faz live nas
-duas ao mesmo tempo). Na primeira vez, depois do usuário do TikTok, ele pergunta o seu canal da
-Twitch (o que vem depois de `twitch.tv/`); aperte **Enter** para pular o que você não usa. O
-canal fica em `twitch_canal` no `config.json` e também dá para trocar na página de configurações.
+duas ao mesmo tempo). Na primeira vez ele pergunta também o seu canal da
+Twitch (o que vem depois de `twitch.tv/`); deixe vazio o que você não usa. O
+canal fica em `twitch_canal` no `config.json` e também dá para trocar em **Configurações**.
 Não precisa de conta, senha nem token: o programa só lê o chat.
 
 Tudo funciona igual nas duas: voz, comandos, sons, pedidos, presentes e planilha. Detalhes:
@@ -60,17 +62,17 @@ Tudo funciona igual nas duas: voz, comandos, sons, pedidos, presentes e planilha
   Twitch.
 - **Presentes na Twitch:** `Bits` (cada vez que alguém manda bits), `Sub` (sub e resub) e
   `Sub de presente` (alguém dá subs; o som toca uma vez e cada sub vale um pedido no "pedir só
-  com presente"). Escolha o som de cada um na parte **Presentes** da página, como os do TikTok.
+  com presente"). Escolha o som de cada um na parte **Presentes**  de **Sons e presentes**, como os do TikTok.
 - **De onde veio:** com as duas ligadas, a janela mostra `[Twitch]` ou `[TikTok]` antes de cada
   mensagem. Para a voz falar também ("Fulano, na Twitch, disse: oi"), ligue `ler_plataforma`
-  na página ou use `!plataforma` no chat.
+  no programa ou use `!plataforma` no chat.
 
 | Arquivo | Para que serve |
 |---|---|
 | `LeitorChat.exe` | O programa pronto. Não precisa de Python. |
 | `iniciar.bat` | Abre o programa direto pelo `leitor_chat.py`. Na primeira vez, instala sozinho o Python, as bibliotecas e o tosu que faltarem. |
 | `config.json` | **Todas as configurações** (veja a [seção 2](#2-como-ligar-e-desligar-as-coisas)). O programa cria na primeira vez que abre; não vem no zip nem no Git, por isso é só seu. |
-| `leitor_chat.py` | O código do programa. |
+| `leitor_chat.py` | Abre o programa. O código fica na pasta `leitor`. |
 | `tosu\tosu.exe` | O tosu, que lê os dados do osu! (do GitHub oficial `tosuapp/tosu`). Se não estiver na pasta, o `instalar.bat` baixa a versão mais recente; depois ele mesmo se atualiza. |
 | `README.md` | Este manual. |
 | `Guia de uso - Leitor de Chat.pdf` | Guia de uso passo a passo, em PDF. |
@@ -79,7 +81,7 @@ Arquivos para quem for mexer no código:
 
 | Arquivo | Para que serve |
 |---|---|
-| `gerar_exe.bat` | Gera o `LeitorChat.exe` de novo a partir do `leitor_chat.py`, na pasta `dist\`. |
+| `gerar_exe.bat` | Gera o `LeitorChat.exe` de novo, na pasta `dist\`. |
 | `gerar_manual.bat` | Gera o guia em PDF de novo (usa o `gerar_manual.py`). |
 | `gerar_licencas.py` | Gera a pasta `dist\licencas\` com as licenças de tudo o que vai no zip (bibliotecas do `.exe`, Python e tosu). |
 | `gerar_zip.py` | Gera o zip de distribuição em `dist\` (`python gerar_zip.py v0.1.1`), sem o `config.json` nem os dados das lives. Rode depois dos outros scripts de gerar. |
@@ -110,22 +112,10 @@ ficam gravados no `config.json`; os de controle da live (`!mudo`,
 [seção 5](#5-comandos-de-moderação). É o jeito de os moderadores mexerem de
 qualquer lugar, sem precisar de nada instalado.
 
-### B) Pela página de configurações (vale na hora e para sempre)
+### B) Pelas telas do programa (vale na hora e para sempre)
 
-A página **abre sozinha no navegador** quando o programa começa (para não abrir,
-desmarque "Abrir esta página sozinha" ou use `"abrir_pagina": false`). Se fechar,
-é só abrir **http://localhost:8765**. No topo fica o **link da fila de pedidos**, com o botão
-**Copiar o link da fila** (veja a [seção 6](#6-pedidos-de-mapas-do-osu)). Depois vêm todas as opções do `config.json`,
-cada uma com a explicação do que faz, e a lista de todos os comandos com o que
-cada um faz e os atalhos. Ao clicar em **Salvar**, as mudanças já valem na
-live (sem reabrir o programa) e ficam gravadas no `config.json`.
-
-- Para mexer pelo **celular**, ligue `web_rede_local` (na própria página ou no
-  `config.json`) e abra o programa de novo. Ele mostra na janela o endereço
-  para digitar no celular, que precisa estar no mesmo Wi-Fi. Na primeira vez o
-  Windows pergunta se libera o acesso: clique em **Permitir**. Atenção:
-  qualquer pessoa nesse Wi-Fi também consegue abrir a página.
-- Para trocar a porta, mude `web_porta`. Com `0` a página fica desligada.
+Todas as opções do `config.json` estão nas telas do programa, cada uma com a explicação do que faz. Cada campo
+grava sozinho quando você termina de mexer (não tem botão Salvar) e já vale na live.
 
 ### C) Configurações fixas, no `config.json` (vale para sempre)
 
@@ -195,8 +185,8 @@ Tratamentos automáticos:
 
 ### Servidor da voz
 
-Quem gera a voz neural. Escolha na página (seção **Voz**) ou em `servidor_voz` no `config.json`.
-O botão **Testar a voz** da página fala uma frase com o que está salvo.
+Quem gera a voz neural. Escolha no programa (seção **Voz**) ou em `servidor_voz` no `config.json`.
+O botão **Testar a voz** fala uma frase com o que está salvo.
 
 | Servidor | Precisa de | Vozes |
 |---|---|---|
@@ -216,10 +206,10 @@ mais ou menos na mesma velocidade em que ela é falada, então com o jogo pesado
 O Piper é bem mais leve (gera a fala umas 6 vezes mais rápido do que ela é falada).
 
 Nos pagos, cada um usa a **própria conta**: a cobrança é na conta dona da chave, e todos têm uma cota grátis
-por mês. As chaves ficam só no `config.json` deste PC, e a página nunca mostra a chave salva. Se a chave
-estiver errada ou o saldo acabar, a voz avisa ("Confira a chave na página"), a janela mostra o motivo e
+por mês. As chaves ficam só no `config.json` deste PC, e o programa nunca mostra a chave salva. Se a chave
+estiver errada ou o saldo acabar, a voz avisa ("Confira a chave nas configurações"), a janela mostra o motivo e
 as mensagens saem na voz do Windows até a chave ser trocada. Com o Google, ElevenLabs ou OpenAI, o `!voz`
-do chat não troca a voz: ela se escolhe na página. Com o Piper e o Kokoro, o `!voz` troca entre as
+do chat não troca a voz: ela se escolhe no programa. Com o Piper e o Kokoro, o `!voz` troca entre as
 vozes deles (`!voz cadu`, `!voz alex`).
 
 | Configuração | O que faz | Padrão |
@@ -310,18 +300,18 @@ ficam na pasta `sons`, ao lado do programa.
 ```
 
 Um som desligado continua na lista, com o arquivo e o volume, mas o chat não toca e ele sai do
-`!sons`. Para ligar e desligar: a caixinha ao lado do som na página, `!ligar zap` / `!desligar zap`
+`!sons`. Para ligar e desligar: a caixinha ao lado do som no programa, `!ligar zap` / `!desligar zap`
 no chat, ou o `"ligado"` no `config.json`.
 
 O volume do som é uma parte do volume geral (`volume` / `!volume`): com `100` o som sai na mesma
-altura da voz, com `50` na metade. Na página, cada som tem uma barrinha de volume, que vale na hora
+altura da voz, com `50` na metade. No programa, cada som tem um volume, que vale na hora
 e já grava no `config.json`. O jeito antigo, só `"ai": "ai.mp3"`, ainda funciona (vale como volume
 `100` e ligado), e o programa regrava no jeito novo ao abrir.
 
 Para criar um som, tem dois jeitos:
 
-- **Pela página de configurações**, na parte **Sons** (o mais fácil): escreva o nome do comando,
-  escolha o arquivo (`.mp3` ou `.wav`, até 5 MB) e clique em **Adicionar**. A página copia o arquivo
+- **Pelo programa**, em **Sons e presentes** (o mais fácil): clique em **Adicionar som**,
+  escolha o arquivo (`.mp3` ou `.wav`, até 5 MB) e escreva o nome do comando. O programa copia o arquivo
   para a pasta `sons` e coloca o som no `config.json`. Vale na hora. Ali também dá para tocar,
   apagar e mudar o volume dos sons.
 - **Pelo `config.json`**: coloque o arquivo na pasta `sons`, feche o programa, acrescente uma linha
@@ -338,17 +328,17 @@ O programa já vem com 7 sons, e os arquivos deles vêm na pasta `sons` do zip:
 | `!zap` | `som-do-zap-zap-estourado.mp3` |
 | `!fah` | `fahhhhhhhhhhhhhh.mp3` |
 
-Para tirar um, apague na página (ou a linha no `config.json`); para só desligar, desmarque a caixinha
-dele na página ou use `!desligar zap`.
+Para tirar um, apague no programa (ou a linha no `config.json`); para só desligar, desmarque a caixinha
+dele no programa ou use `!desligar zap`.
 
 O nome do comando fica só com letras, números e `_` (maiúsculas, espaços e o `!` são tirados). Um
 som com o nome de um comando do programa (como `pedir`) é ignorado, e um som cujo arquivo não está
-na pasta não toca: o programa avisa na janela ao abrir, e a página mostra em vermelho.
+na pasta não toca: o programa avisa na janela ao abrir, e a tela **Sons e presentes** mostra quais são.
 
 Para o chat não virar uma mesa de som, depois de um som os outros esperam **10 segundos**
 (`espera_som`, ou `!esperasom 5` no chat). Os que chegarem antes são ignorados em silêncio.
 A espera entre comandos de cada pessoa também vale. Você e os mods não esperam. No `!mudo`, os
-sons não tocam. Para desligar um som: `!desligar ai`, ou desmarque a caixinha dele na parte **Sons** da página.
+sons não tocam. Para desligar um som: `!desligar ai`, ou desmarque a caixinha dele na tela **Sons e presentes**.
 
 | Configuração | O que faz | Padrão |
 |---|---|---|
@@ -360,7 +350,7 @@ sons não tocam. Para desligar um som: `!desligar ai`, ou desmarque a caixinha d
 Um presente da live pode tocar um dos sons: por exemplo, quando alguém manda uma **Rose**, toca o
 `!fah`. Dá para escolher um som diferente para cada presente.
 
-- **Pela página de configurações**, na parte **Presentes**: escreva o nome do presente, escolha o
+- **Pelo programa**, em **Sons e presentes**, na parte **Presentes**: escreva o nome do presente, escolha o
   som e clique em **Adicionar**. Os presentes que já chegaram na live aparecem como sugestão ao
   clicar na caixa do nome. Ali também dá para trocar o som, testar e tirar.
 - **Pelo `config.json`**, na opção `presentes`: o nome do presente e o som (sem o `!`):
@@ -376,7 +366,7 @@ O nome do presente é o que aparece na janela do programa quando alguém manda u
 (`[presente Rose de Fulano]`); maiúsculas e espaços tanto faz. Numa sequência de presentes (combo),
 o som toca uma vez só, no começo. O som do presente não espera o `espera_som` e toca mesmo com o
 som desligado (o desligado vale só para o comando do chat, então dá para ter um som que só toca com
-presente). No `!mudo`, e para as pessoas silenciadas, não toca. Apagar um som pela página tira
+presente). No `!mudo`, e para as pessoas silenciadas, não toca. Apagar um som pelo programa tira
 também os presentes que usavam ele.
 
 No modo de teste, `#presente Rose` (ou `Fulano: #presente Rose`) simula um presente.
@@ -392,13 +382,13 @@ Só no TikTok. A cada tantas curtidas na live, toca um dos sons: com uma meta de
 exemplo o `!ai` a cada 100 e o `!fah` a cada 1000. Se duas baterem juntas (nas 1000 curtidas, as
 duas), toca só a da maior.
 
-- **Pela página de configurações**, na parte **Metas de curtidas**: escreva de quantas em quantas
+- **Pelo programa**, em **Sons e presentes**, na parte **Metas de curtidas**: escreva de quantas em quantas
   curtidas, escolha o som e clique em **Adicionar**. Ali também dá para trocar o som, testar e tirar.
 - **Pelo `config.json`**, na opção `metas_curtidas`: `{"100": "ai", "1000": "fah"}`.
 
 A contagem é o total de curtidas da live, que o TikTok informa. As que a live já tinha quando o
 programa conectou não tocam, e cair e voltar na mesma live não toca de novo. No `!mudo` não toca.
-Apagar um som pela página tira também as metas que usavam ele.
+Apagar um som pelo programa tira também as metas que usavam ele.
 
 No modo de teste, `#curtidas 150` simula 150 curtidas chegando.
 
@@ -412,21 +402,22 @@ No modo de teste, `#curtidas 150` simula 150 curtidas chegando.
 
 Só funcionam para **você** (o dono da live) e para quem estiver na lista
 `moderadores` (usuários, sem @; os da Twitch com `twitch:` na frente, como `twitch:fulano`). Se outra pessoa tentar, é ignorado
-em silêncio. Para pôr alguém na lista, use `!mod usuario` no chat, a página de
-configurações ou o `config.json`:
+em silêncio. Para pôr alguém na lista, use `!mod usuario` no chat, as **Configurações** do
+programa ou o `config.json`:
 
 ```json
 "moderadores": ["usuario1", "usuario2"]
 ```
 
 Os comandos que mudam uma configuração (coluna da direita) ficam **gravados no
-`config.json`**, como se você tivesse mudado pela página. Os outros controlam a
+`config.json`**, como se você tivesse mudado pelo programa. Os outros controlam a
 live e valem até fechar o programa.
 
 | Comando | O que faz | Configuração que muda |
 |---|---|---|
 | `!mudo` | Para de ler o chat (e apaga o que estava esperando). Os avisos automáticos e as respostas dos comandos do público (`!np`, `!top`...) também param, mas os pedidos de mapas (`!pedir`) continuam entrando, em silêncio. | — |
 | `!voltar` | Volta a ler o chat | — |
+| `!pular` | Corta a mensagem (ou o som) que a voz está falando agora e vai para a próxima (atalho **Ctrl+Alt+P**) | — |
 | `!limpar` | Apaga as mensagens que estavam esperando para serem lidas | — |
 | `!apelido fulano Aninha` | A voz passa a chamar o usuário `fulano` de Aninha. "Beleza, agora vou chamar fulano de Aninha." | `apelidos.txt` |
 | `!copiar texto` | Copia o texto para o seu **Ctrl+C**. "Copiei a mensagem de Fulano." É só de você e dos mods, para ninguém trocar o que você copiou. | — |
@@ -462,9 +453,9 @@ live e valem até fechar o programa.
 Os moderadores não podem criar outros moderadores: assim, se um deles fizer
 besteira, ele não consegue dar acesso a mais ninguém.
 
-Pelo chat **não** dá para mudar `prefixo`, `tosu_url`, `web_porta` e
-`web_rede_local`: um erro de digitação no meio da live quebraria os comandos ou
-a conexão com o osu!. Essas ficam na página de configurações e no `config.json`.
+Pelo chat **não** dá para mudar o `prefixo` nem o `tosu_url`:
+um erro de digitação no meio da live quebraria os comandos ou
+a conexão com o osu!. Essas ficam em **Configurações** e no `config.json`.
 
 Todos esses comandos também podem ser desligados em `comandos_desativados`.
 
@@ -482,6 +473,7 @@ desliga os atalhos dele junto.
 | `!rec` | `!recorde` | Todo mundo |
 | `!msg` | `!mensagens` | Todo mundo |
 | `!ap fulano Aninha` | `!apelido fulano Aninha` | Você e mods |
+| `!pula` | `!pular` | Você e mods |
 | `!vel 5` | `!velocidade 5` | Você e mods |
 | `!vol 70` | `!volume 70` | Você e mods |
 | `!bl palavra` / `!dbl palavra` | `!bloquear` / `!desbloquear` | Você e mods |
@@ -493,15 +485,16 @@ desliga os atalhos dele junto.
 ### Atalhos de teclado
 
 Você pode pôr qualquer comando numa tecla. Apertar a tecla faz o mesmo que você mandar o comando no chat,
-e funciona mesmo com o osu! na frente, sem sair do jogo. Já vem um: **Ctrl+Alt+N** faz o `!proximo`.
+e funciona mesmo com o osu! na frente, sem sair do jogo. Já vêm dois:
+**Ctrl+Alt+N** faz o `!proximo` e **Ctrl+Alt+P** faz o `!pular`.
 
-Para criar, na parte **Atalhos de teclado** da página, clique em **Novo atalho**. Clique na caixa da
-esquerda e aperte a tecla, escreva o comando na caixa da direita e clique em **Salvar**. **Tirar** apaga o
-atalho, e Backspace na caixa da tecla apaga a tecla. No config.json, os atalhos ficam em `"atalhos"`:
+Para criar, na parte **Atalhos de teclado** de **Comandos e atalhos**: clique no campo
+da tecla e aperte a combinação, escolha ou escreva o comando e clique em **Adicionar**. **Tirar** apaga o atalho. No config.json, os atalhos ficam em `"atalhos"`:
 
 ```json
 "atalhos": {
   "ctrl+alt+n": "proximo",
+  "ctrl+alt+p": "pular",
   "ctrl+alt+m": "mudo",
   "ctrl+alt+v": "voltar",
   "ctrl+alt+l": "limpar",
@@ -546,11 +539,11 @@ O chat pede mapas, eles entram numa fila e você abre um de cada vez.
 | `!filapedidos` | Você/mods | Liga/desliga a fila. Desligada, cada pedido vai direto para o seu chat do osu!, sem a voz anunciar (fica gravado) |
 | `!pedidopresente` | Você/mods | Liga/desliga o pedido por presente: cada presente vale um `!pedir` (fica gravado) |
 
-- **No chat do osu!:** com o seu nome e a senha de IRC preenchidos (na seção osu! da página de configurações, ou
+- **No chat do osu!:** com o seu nome e a senha de IRC preenchidos (na parte **Jogo** de **Configurações**, ou
   `osu_usuario` e `osu_irc_senha` no `config.json`), o `!proximo`
   manda o pedido numa mensagem sua para você mesmo, dentro do jogo. Clicando, pedido com link abre o
   mapa direto no jogo. A senha é a de **IRC** (osu.ppy.sh → Configurações → Legacy API), não a da conta,
-  e a página de configurações nunca mostra ela (o campo fica em branco; só preencha para trocar). Se o envio falhar, o pedido abre no navegador.
+  e o programa nunca mostra ela (o campo fica em branco; só preencha para trocar). Se o envio falhar, o pedido abre no navegador.
   O programa entra no chat do osu! uma vez só, no primeiro pedido, e fica conectado até fechar
   (entrar a cada pedido seriam muitos logins seguidos, e o osu! pode deslogar o jogo). Se a conexão
   cair, entra de novo sozinho no próximo pedido.
@@ -559,15 +552,9 @@ O chat pede mapas, eles entram numa fila e você abre um de cada vez.
 - Cada pessoa pode ter **um pedido por vez** na fila (muda com `!porpessoa 3`, ou `pedidos_por_pessoa`;
   `0` = sem limite). Você e os mods não têm esse limite. Com mais de um, o `!cancelar` tira o mais recente.
 - A fila fica visível no arquivo **`pedidos.txt`**, atualizado na hora.
-- **Fila na tela da live (fundo transparente):** **só na primeira vez**, no topo da página de
-  configurações, clique em **Copiar o link da fila**; no **TikTok LIVE Studio**, adicione
-  uma fonte de **link** (página da web) e cole. O link é `http://localtest.me:8765/pedidos` (com a
-  sua `web_porta`). Ela mostra os 5 próximos pedidos e se atualiza sozinha; nas próximas lives já
-  aparece com o programa aberto. O LIVE Studio recusa `localhost`; `localtest.me` é um nome público
-  que aponta para o seu próprio computador, e por ele só a fila abre (a página de configurações não).
-  No OBS e parecidos: fonte de navegador com `http://localhost:8765/pedidos`.
-  `?max=3` no fim do endereço mostra só os 3 primeiros. Com o pedido por presente ligado, ela mostra também
-  quantos pedidos o geral tem para todo mundo usar; `?so=geral` mostra só esse contador, sem a fila.
+- **Fila na tela da live:** em **Pedidos**, clique em **Janela da fila**. Abre uma janelinha só com a fila, em letra
+  grande; no **TikTok LIVE Studio** ou no **OBS**, adicione uma **captura de janela** dela. Ela mostra os 8
+  próximos pedidos e se atualiza sozinha. Precisa ser aberta de novo a cada vez que o programa abre.
 - A fila **zera** quando o programa é fechado.
 - **Sem fila** (`!filapedidos` ou `"fila_pedidos": false`): cada `!pedir` vai na hora para o seu chat do
   osu! e a voz não anuncia. Sem limite por pessoa nem de tamanho; `!fecharpedidos`, palavras bloqueadas
@@ -577,8 +564,8 @@ O chat pede mapas, eles entram numa fila e você abre um de cada vez.
 - **Atalho de teclado:** o **Ctrl+Alt+N** faz o mesmo que o `!proximo`, mesmo com o osu! na frente, sem
   sair do jogo. Para trocar a tecla, ou pôr `!fecharpedidos` e outros comandos em teclas também, veja
   [Atalhos de teclado](#atalhos-de-teclado).
-- **Pedir só com presente** (vem desligado; `!pedidopresente`, a caixinha na parte **Pedidos de mapas**
-  da página, ou `"pedir_com_presente": true`): cada presente que a pessoa manda vale **um pedido**.
+- **Pedir só com presente** (vem desligado; `!pedidopresente`, a caixinha na tela **Pedidos**,
+  ou `"pedir_com_presente": true`): cada presente que a pessoa manda vale **um pedido**.
   Numa sequência, cada presente conta (5 rosas = 5 pedidos), mas o limite por pessoa continua valendo:
   quem tem 5 pedidos e `pedidos_por_pessoa` 1 pede um, espera ser atendido e pede o próximo.
   Quem manda o primeiro presente ouve "valeu pelo presente! Agora você pode pedir um mapa";
@@ -588,7 +575,7 @@ O chat pede mapas, eles entram numa fila e você abre um de cada vez.
   pedir fica no arquivo `pedidos_por_presente.json` e continua lá mesmo fechando o programa ou
   numa outra live. O pedido que ainda estava na fila quando o programa fechou também volta: a pessoa
   pode pedir de novo. Você e os mods pedem sem presente.
-- **Pedidos para todo mundo** (vem desligado; `presente_geral_lives`, ou na página): quem passa esse número
+- **Pedidos para todo mundo** (vem desligado; `presente_geral_lives`, ou no programa): quem passa esse número
   de lives inteiras sem pedir tem os pedidos mandados para o **geral**, e qualquer um usa com o `!pedir`, mesmo
   sem ter mandado presente. A live em que o presente chegou não conta: com `2`, o presente de hoje vai para o
   geral no começo da terceira live depois desta. Fazer um pedido recomeça a contagem. Cada um gasta os seus
@@ -665,8 +652,8 @@ Todos ficam na mesma pasta do programa.
 
 ## 9. Tabela-resumo: liga/desliga
 
-Tudo o que está na coluna `config.json` também muda pela página de
-configurações. Os comandos de chat que mudam uma configuração gravam no
+Tudo o que está na coluna `config.json` também muda pelas telas do
+programa. Os comandos de chat que mudam uma configuração gravam no
 `config.json`.
 
 | Funcionalidade | Durante a live (chat) | Fixo (`config.json`) |
@@ -686,16 +673,16 @@ configurações. Os comandos de chat que mudam uma configuração gravam no
 | Quem é moderador | `!mod` / `!desmod usuario` (só você) | `"moderadores": ["usuario"]` |
 | Tempo anti-spam | `!espera N` | `"espera_comando": N` |
 | Tempo entre sons | `!esperasom N` | `"espera_som": N` |
-| Comandos de som, o volume e o ligado de cada um | página, parte **Sons** | `"sons": {"ai": {"arquivo": "ai.mp3", "volume": 100, "ligado": true}}` |
-| Som de cada presente | página, parte **Presentes** | `"presentes": {"Rose": "fah"}` |
-| Som a cada tantas curtidas | página, parte **Metas de curtidas** | `"metas_curtidas": {"100": "ai"}` |
+| Comandos de som, o volume e o ligado de cada um | tela **Sons e presentes** | `"sons": {"ai": {"arquivo": "ai.mp3", "volume": 100, "ligado": true}}` |
+| Som de cada presente | tela **Sons e presentes** | `"presentes": {"Rose": "fah"}` |
+| Som a cada tantas curtidas | tela **Sons e presentes** | `"metas_curtidas": {"100": "ai"}` |
 | Tamanho das mensagens lidas | `!tamanho N` | `"tamanho_maximo": N` |
 | Fila de fala | `!fila N` | `"fila_maxima": N` |
 | Tamanho da fila de pedidos | `!limitepedidos N` | `"pedidos_maximos": N` |
 | Pedidos por pessoa | `!porpessoa N` | `"pedidos_por_pessoa": N` |
 | Pedir só com presente | `!pedidopresente` | `"pedir_com_presente": true/false` |
-| Atalhos de teclado | página, parte **Atalhos de teclado** | `"atalhos": {"ctrl+alt+n": "proximo"}` |
-| Prefixo, tosu, página | — | `"prefixo"`, `"tosu_url"`, `"web_porta"`, `"web_rede_local"`, `"abrir_pagina"` |
+| Atalhos de teclado | tela **Comandos e atalhos** | `"atalhos": {"ctrl+alt+n": "proximo"}` |
+| Prefixo, tosu | — | `"prefixo"`, `"tosu_url"` |
 
 ---
 
@@ -704,18 +691,18 @@ configurações. Os comandos de chat que mudam uma configuração gravam no
 | Problema | Solução |
 |---|---|
 | "@fulano não está ao vivo agora" | Normal: o programa espera e conecta sozinho quando a live começar. |
-| "Não achei a live de @fulano" | O usuário pode estar errado: troque na página de configurações (ou `tiktok_usuario` no `config.json`) e abra o programa de novo. Quem nunca fez live também vê essa mensagem até começar a primeira. |
+| "Não achei a live de @fulano" | O usuário pode estar errado: troque em **Configurações** (ou `tiktok_usuario` no `config.json`) e abra o programa de novo. Quem nunca fez live também vê essa mensagem até começar a primeira. |
 | O Windows diz "O Windows protegeu o computador" | Clique em **Mais informações → Executar assim mesmo** (acontece porque o programa não tem assinatura digital). |
 | A voz não fala nada | Veja se alguém usou `!mudo` e se apareceu algum erro de voz na janela. Sem internet, o programa já passa sozinho para a voz do Windows. |
 | A voz mudou para a do Windows sozinha | A voz da internet falhou (conexão ou serviço fora do ar). O programa tenta de novo a cada minuto e volta sozinho. Se acontece muito com o servidor grátis, dá para usar um pago com a sua chave (veja [Servidor da voz](#servidor-da-voz)). |
-| "A voz da Azure (ou do Google, ElevenLabs, OpenAI) não funcionou" | A janela mostra o motivo: chave errada, região errada (Azure), sem saldo ou cota acabou, ou nome da voz errado. Corrija na página e use **Testar a voz**. |
+| "A voz da Azure (ou do Google, ElevenLabs, OpenAI) não funcionou" | A janela mostra o motivo: chave errada, região errada (Azure), sem saldo ou cota acabou, ou nome da voz errado. Corrija no programa e use **Testar a voz**. |
 | `!np`/`!pp`/`!rank` respondem "Não consegui ver o osu agora" | Veja se a janela do tosu está aberta (se não, abra o `tosu\tosu.exe`) e confira em http://127.0.0.1:24050 |
 | Aparece "tosu não encontrado na pasta tosu" | Falta o `tosu.exe` dentro da pasta `tosu`, ao lado do programa. Extraia o zip de novo (ou rode o `instalar.bat`). O chat funciona; só os comandos do osu! não respondem. |
 | Aparece "o relógio do computador está X minutos adiantado" (ou atrasado) | O programa já usa a hora da internet e funciona normal. Para acertar o Windows: Configurações → Hora e idioma → Data e hora → **Sincronizar agora**. |
 | Mudei o `config.json` e nada mudou | Feche e abra o programa de novo. Veja também se apareceu um aviso de erro no `config.json` ao abrir. |
 | A planilha não salvou | Feche o Excel e encerre o programa de novo. |
 | Um som não toca | Veja se alguém usou `!mudo`, se o som não está desligado e se não tocou outro som há menos de 10 segundos (`espera_som`). Se a janela mostrar "não consegui abrir", o arquivo está estragado ou não é um `.mp3`/`.wav` de verdade. |
-| Quero testar sem estar ao vivo | Aperte **T** na contagem ao abrir o programa (ou digite `teste` no lugar do usuário do TikTok). O que você digitar na janela entra como mensagem do chat (`Fulano: oi` manda como outra pessoa; `sair` fecha). |
+| Quero testar sem estar ao vivo | Em **Ao vivo**, clique em **Modo de teste**. O que você escrever na caixa de baixo entra como mensagem do chat (`Fulano: oi` manda como outra pessoa). |
 
 ---
 

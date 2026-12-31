@@ -1,8 +1,8 @@
-"""Chat da Twitch."""
+"""Chat da Twitch. Roda numa thread própria; o estado vai para o app pelo evento ("estado", "twitch", texto)."""
 
 
 import re
-import time
+import threading
 from datetime import datetime
 
 from leitor.nucleo import eventos
@@ -21,6 +21,13 @@ ESPERA_SALA_TWITCH = 15  # segundos esperando a Twitch confirmar a entrada no ca
 SILENCIO_TWITCH = 400    # a Twitch manda PING a cada ~5 minutos: sem nada por mais que isso, a conexão caiu
 # o que conta como presente na Twitch (o nome é o que vai em "presentes" no config.json para tocar um som)
 PRESENTE_BITS, PRESENTE_SUB, PRESENTE_SUB_DE_PRESENTE = "Bits", "Sub", "Sub de presente"
+_parar = threading.Event()
+_conexao = None  # o socket aberto: fechar ele faz a thread sair na hora
+_thread = None
+
+
+def estado(texto: str):
+    eventos.emitir("estado", "twitch", texto)
 
 
 class TwitchReconectar(Exception):
@@ -107,6 +114,8 @@ def conversar_com_twitch(canal: str, dono: str, ao_entrar):
     import ssl
     bruto = socket.create_connection(TWITCH_IRC, timeout=ESPERA_SALA_TWITCH)
     s = ssl.create_default_context().wrap_socket(bruto, server_hostname=TWITCH_IRC[0])
+    global _conexao
+    _conexao = s
     try:
         def enviar(linha):
             s.sendall((linha + "\r\n").encode("utf-8"))
@@ -120,8 +129,9 @@ def conversar_com_twitch(canal: str, dono: str, ao_entrar):
             except socket.timeout:
                 if entrou or avisou:
                     raise ConnectionError("a Twitch parou de responder")
-                eventos.log(f"*** A Twitch não confirmou o canal twitch.tv/{canal}. Se o nome estiver errado, troque na "
-                      f"página de configurações\n    ou em \"twitch_canal\" no config.json e abra o programa de novo.")
+                eventos.log(f"*** A Twitch não confirmou o canal twitch.tv/{canal}. Se o nome estiver errado, "
+                            "troque em Configurações.")
+                estado(f"a Twitch não confirmou twitch.tv/{canal} (nome errado?)")
                 avisou = True  # avisa uma vez só e continua esperando
                 s.settimeout(SILENCIO_TWITCH)
                 continue
@@ -154,7 +164,7 @@ def conversar_com_twitch(canal: str, dono: str, ao_entrar):
             pass
 
 
-def ficar_na_twitch(canal: str):
+def ficar_na_twitch(canal: str, parar: threading.Event):
     """Thread que fica no chat da Twitch: se a conexão cair, volta sozinha (esperando cada vez mais, até 60s)."""
     dono = chat.TWITCH + canal
     erros, ja_conectou, nesta, ultimo_aviso = 0, False, False, ""
@@ -162,6 +172,7 @@ def ficar_na_twitch(canal: str):
     def ao_entrar():
         nonlocal ja_conectou, nesta, erros
         erros, nesta = 0, True
+        estado(f"lendo twitch.tv/{canal}")
         if ja_conectou:
             eventos.log(f"Voltei para o chat de twitch.tv/{canal}!\n")
             fala.falar("Voltei a ler o chat da Twitch.")
@@ -174,14 +185,18 @@ def ficar_na_twitch(canal: str):
                     pedidos.avisar_geral(pedidos.comecou_live(f"twitch-{datetime.now():%Y-%m-%d}"))
         ja_conectou = True
 
-    while True:
+    while not parar.is_set():
         nesta = False
+        estado(f"conectando a twitch.tv/{canal}...")
         try:
             conversar_com_twitch(canal, dono, ao_entrar)
         except TwitchReconectar:
             eventos.log("[a Twitch pediu para reconectar]")
             continue
         except Exception as e:
+            if parar.is_set():
+                break
+            estado("sem conexão (tentando de novo)")
             if nesta:
                 aviso = "Caiu a conexão com o chat da Twitch. Tentando voltar..."
                 fala.falar("Caiu a conexão com a Twitch. Tentando voltar.")
@@ -190,5 +205,27 @@ def ficar_na_twitch(canal: str):
             if aviso != ultimo_aviso:
                 eventos.log(aviso)
             ultimo_aviso = aviso
-        time.sleep(tiktok.ESPERA_RECONEXAO[min(erros, len(tiktok.ESPERA_RECONEXAO) - 1)])
+        parar.wait(tiktok.ESPERA_RECONEXAO[min(erros, len(tiktok.ESPERA_RECONEXAO) - 1)])
         erros += 1
+    estado("desligado")
+
+
+def iniciar(canal: str):
+    """Começa a ler o chat da Twitch numa thread."""
+    global _parar, _thread
+    parar()
+    _parar = threading.Event()
+    _thread = threading.Thread(target=ficar_na_twitch, args=(canal, _parar), daemon=True, name="twitch")
+    _thread.start()
+
+
+def parar(esperar: float = 5):
+    _parar.set()
+    s = _conexao
+    if s is not None:
+        try:
+            s.close()  # o recv da thread desiste na hora
+        except OSError:
+            pass
+    if _thread is not None and _thread.is_alive() and _thread is not threading.current_thread():
+        _thread.join(esperar)

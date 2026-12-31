@@ -5,10 +5,15 @@ Rodar:
     python -m unittest -v test_leitor_chat
 """
 
+import os
+import subprocess
+import sys
+import threading
 import unittest
+from unittest import mock
 
 from leitor.jogos import osu
-from leitor.nucleo import atalhos, chat, comandos, config, efeitos, esquema, pedidos
+from leitor.nucleo import atalhos, chat, comandos, config, efeitos, esquema, fala, painel, pedidos
 from leitor.plataformas import twitch
 
 
@@ -181,9 +186,136 @@ class TestJogos(unittest.TestCase):
         self.assertEqual(len(avisos), 2)
 
 
+class TestMemoria(unittest.TestCase):
+    def setUp(self):
+        for alvo, nome, valor in ((config, "SERVIDOR_VOZ", "piper"), (config, "VOZ_PIPER", "faber"),
+                                  (fala, "vozes_locais", {}), (fala, "preparando_local", set()),
+                                  (fala, "erros_voz_local", {})):
+            p = mock.patch.object(alvo, nome, valor)
+            p.start()
+            self.addCleanup(p.stop)
+
+    def test_trocar_de_voz_solta_a_anterior(self):
+        fala.vozes_locais.update({("piper", "faber"): ("f", None), ("piper", "cadu"): ("c", None),
+                                  ("kokoro", ""): ("k", None)})
+        fala.adiantar_voz_local()
+        self.assertEqual(set(fala.vozes_locais), {("piper", "faber")})  # a em uso continua aberta
+        config.SERVIDOR_VOZ = "gratis"
+        fala.adiantar_voz_local()
+        self.assertEqual(fala.vozes_locais, {})
+
+    def preparar(self, carregar):
+        with mock.patch.object(fala, "carregar_voz_local", side_effect=carregar) as c, \
+                mock.patch.object(fala.os.path, "exists", return_value=True), mock.patch.object(fala.eventos, "log"):
+            fala.preparar_voz_local("piper", "faber")
+        return c
+
+    def test_voz_trocada_enquanto_abria_nao_fica(self):
+        def trocar(*a):
+            config.VOZ_PIPER = "cadu"
+            return "modelo"
+        self.preparar(trocar)
+        self.assertEqual((fala.vozes_locais, fala.erros_voz_local), ({}, {}))
+        self.preparar(trocar).assert_not_called()  # já trocada antes de abrir: nem abre
+
+    def test_voz_em_uso_fica(self):
+        self.preparar(lambda *a: "modelo")
+        self.assertEqual(fala.vozes_locais[("piper", "faber")][0], "modelo")
+
+    def test_bibliotecas_pesadas_so_quando_usadas(self):
+        codigo = ("import sys; from leitor.nucleo import sessao; "
+                  "print([m for m in ('TikTokLive', 'numpy', 'onnxruntime') if m in sys.modules])")
+        r = subprocess.run([sys.executable, "-c", codigo], capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.stdout.strip(), "[]", r.stderr)
+
+    def test_tiktok_importa_ao_conectar(self):
+        from leitor.plataformas import tiktok
+        parar = threading.Event()
+        parar.set()  # monta o cliente e os eventos, mas sai antes de conectar
+        with mock.patch.object(tiktok, "_cliente", None), mock.patch.object(tiktok.eventos, "log"):
+            tiktok.ler_tiktok("fulano", parar)
+            self.assertEqual(type(tiktok._cliente).__name__, "TikTokLiveClient")
+
+
+class TestPainel(unittest.TestCase):
+    def test_conexoes(self):
+        with mock.patch.object(config, "TIKTOK_USUARIO", "ana"), mock.patch.object(config, "TWITCH_CANAL", ""):
+            linhas = {c: (t, cor) for c, _, t, cor in painel.conexoes({"tiktok": "ao vivo: @ana"})}
+        self.assertEqual(linhas["tiktok"], ("ao vivo: @ana", "ok"))
+        self.assertEqual(linhas["twitch"], ("não usado (sem canal em Configurações)", "neutro"))
+
+
+class TestPular(unittest.TestCase):
+    def test_pular_vale_so_para_a_fala_de_agora(self):
+        fala.limpar_fila()
+        with mock.patch.object(fala, "falando", False), mock.patch.object(fala, "pular", threading.Event()):
+            self.assertFalse(fala.pular_fala())  # nada tocando: não pode pular a próxima
+            self.assertFalse(fala.pular.is_set())
+            fala.falar_chat("ana", "um")
+            fala.falar_chat("ana", "dois")
+            self.assertEqual(fala.proxima_fala(), "um")
+            self.assertTrue(fala.pular_fala())
+            self.assertTrue(fala.pular.is_set())
+            self.assertEqual(fala.proxima_fala(), "dois")  # a fila continua, e a próxima toca inteira
+            self.assertFalse(fala.pular.is_set())
+
+    def test_comando_e_atalho(self):
+        self.assertIn("pular", comandos.comandos_mod())
+        self.assertNotIn("pular", comandos.comandos_publicos())
+        self.assertEqual(config.ATALHOS.get("ctrl+alt+p"), "pular")
+        with mock.patch.object(fala, "pular_fala", return_value=True) as pulou, mock.patch.object(comandos.eventos, "log"):
+            atalhos.usar_atalho("ctrl+alt+p", "pular")
+        pulou.assert_called_once()
+
+
+class TestRodinha(unittest.TestCase):
+    """Rolar uma tela com o mouse em cima de um campo não pode mudar o campo (cada um grava sozinho)."""
+
+    def test_rodinha_nao_muda_os_campos(self):
+        os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+        from PySide6.QtCore import QPoint, QPointF
+        from PySide6.QtTest import QTest
+        from PySide6.QtWidgets import QAbstractSpinBox, QApplication, QComboBox, QScrollArea
+        from leitor.app.ponte import Ponte
+        from leitor.app.telas.comandos import Comandos
+        from leitor.app.telas.configuracoes import Configuracoes
+        from leitor.app.telas.pedidos import Pedidos
+        from leitor.app.telas.sons import Sons
+        app = QApplication.instance() or QApplication([])
+        ponte = Ponte()
+        with mock.patch.object(config, "mudar_config") as gravou, \
+                mock.patch.object(config, "PRESENTES", {"Rose": "ai"}), \
+                mock.patch.object(config, "METAS_CURTIDAS", {"100": "ai"}):
+            for tela in (Configuracoes(ponte, mock.Mock()), Pedidos(ponte), Sons(ponte), Comandos(ponte)):
+                tela.resize(700, 200)  # baixa, para ter o que rolar
+                tela.show()
+                app.processEvents()
+                rolagem, rolou = tela.findChild(QScrollArea), False
+                barra = rolagem.verticalScrollBar()
+                campos = tela.findChildren(QComboBox) + tela.findChildren(QAbstractSpinBox)
+                self.assertTrue(campos)
+                for campo in campos:
+                    if not campo.isVisible():
+                        continue
+                    ler = campo.currentIndex if isinstance(campo, QComboBox) else campo.value
+                    rolagem.ensureWidgetVisible(campo)
+                    for passo in (-120, 120):
+                        antes, posicao = ler(), barra.value()
+                        # pela janela, como o mouse de verdade: o campo não usa a rodinha e ela vai para a tela
+                        QTest.wheelEvent(tela.windowHandle(), QPointF(campo.mapTo(tela, QPoint(5, 5))),
+                                         QPoint(0, passo))
+                        app.processEvents()
+                        self.assertEqual(ler(), antes, f"{type(tela).__name__}: a rodinha mudou um campo")
+                        rolou = rolou or barra.value() != posicao
+                        barra.setValue(posicao)
+                self.assertTrue(rolou, f"{type(tela).__name__}: a rodinha não rolou a tela")
+                tela.hide()
+            gravou.assert_not_called()
+
+
 class TestEsquema(unittest.TestCase):
     def test_toda_opcao_aparece_no_app(self):
-        fora = set(config.OPCOES) - set(esquema.POR_CHAVE) - set(esquema.TELAS_PROPRIAS) - set(esquema.DA_PAGINA)
+        fora = set(config.OPCOES) - set(esquema.POR_CHAVE) - set(esquema.TELAS_PROPRIAS)
         self.assertEqual(fora, set())
         self.assertEqual(set(esquema.POR_CHAVE) - set(config.OPCOES), set())
 

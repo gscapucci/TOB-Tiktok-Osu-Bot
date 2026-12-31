@@ -1,0 +1,56 @@
+"""Primeira vez que o app abre: pergunta as lives e o jogo."""
+
+from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QLabel, QLineEdit, QMessageBox,
+                               QVBoxLayout)
+
+from leitor import jogos
+from leitor.app.campos import Lista, explicacao
+from leitor.nucleo import config
+
+
+class Assistente(QDialog):
+    def __init__(self, pai=None):
+        super().__init__(pai)
+        self.setWindowTitle("Bem-vindo ao Leitor de Chat")
+        self.setMinimumWidth(480)
+        caixa = QVBoxLayout(self)
+        titulo = QLabel("Vamos começar")
+        titulo.setStyleSheet("font-size: 18px; font-weight: bold")
+        caixa.addWidget(titulo)
+        caixa.addWidget(explicacao("O programa lê o chat da sua live em voz alta. Preencha onde você faz live "
+                                   "(um ou os dois). Tudo isso dá para mudar depois em Configurações."))
+
+        caixa.addWidget(QLabel("<b>Seu usuário do TikTok</b>"))
+        self.tiktok = QLineEdit(config.TIKTOK_USUARIO)
+        self.tiktok.setPlaceholderText("sem o @ (deixe vazio se não usa)")
+        caixa.addWidget(self.tiktok)
+
+        caixa.addWidget(QLabel("<b>Seu canal da Twitch</b>"))
+        self.twitch = QLineEdit(config.TWITCH_CANAL)
+        self.twitch.setPlaceholderText("o que vem depois de twitch.tv/ (deixe vazio se não usa)")
+        caixa.addWidget(self.twitch)
+
+        caixa.addWidget(QLabel("<b>Jogo</b>"))
+        self.jogo = Lista()
+        self.jogo.addItem("Nenhum (qualquer jogo)", jogos.NENHUM)
+        for id_jogo, nome in jogos.disponiveis().items():
+            self.jogo.addItem(nome, id_jogo)
+        self.jogo.setCurrentIndex(max(self.jogo.findData(config.JOGO), 0))
+        caixa.addWidget(self.jogo)
+        caixa.addWidget(explicacao("Com qualquer jogo, o chat faz pedidos com o !pedir e você atende com o "
+                                   "!proximo. Os jogos da lista têm comandos e avisos próprios."))
+
+        botoes = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        botoes.button(QDialogButtonBox.Ok).setText("Conectar")
+        botoes.button(QDialogButtonBox.Cancel).setText("Depois")
+        botoes.accepted.connect(self.aceitar)
+        botoes.rejected.connect(self.reject)
+        caixa.addWidget(botoes)
+
+    def aceitar(self):
+        tiktok, twitch = self.tiktok.text().strip(), self.twitch.text().strip()
+        if not tiktok and not twitch:
+            QMessageBox.information(self, "Falta a live", "Preencha o TikTok, a Twitch ou os dois.")
+            return
+        config.mudar_config({"tiktok_usuario": tiktok, "twitch_canal": twitch, "jogo": self.jogo.currentData()})
+        self.accept()

@@ -20,7 +20,7 @@ ultimo_comando = {}     # unique_id -> horário do último comando (anti-spam)
 # os do jogo escolhido (jogos/) entram junto: os de todo mundo antes destes, os de moderação depois do !desligar
 COMANDOS_PUBLICOS = ["pedir", "pedidos", "cancelar", "mensagens", "top", "sons"]
 # !copiar é só de mods: com ele, qualquer um trocaria o seu Ctrl+C por um texto malicioso sem você perceber
-COMANDOS_MOD = ["mudo", "voltar", "limpar", "apelido", "copiar", "velocidade", "volume", "voz", "nomes", "plataforma", "bloquear",
+COMANDOS_MOD = ["mudo", "voltar", "pular", "limpar", "apelido", "copiar", "velocidade", "volume", "voz", "nomes", "plataforma", "bloquear",
                 "desbloquear", "silenciar", "liberar", "ligar", "desligar", "espera", "tamanho", "fila",
                 "esperasom", "proximo", "remover", "fecharpedidos", "abrirpedidos", "zerarpedidos", "limitepedidos", "porpessoa", "filapedidos",
                 "pedidopresente"]
@@ -28,13 +28,13 @@ COMANDOS_DONO = ["mod", "desmod"]  # só você: se um mod pudesse criar mods, qu
 # atalhos: !vol 70 é o mesmo que !volume 70. Desligar um comando desliga os atalhos dele também.
 APELIDOS_COMANDO = {
     "ajuda": "comandos", "cmd": "comandos", "msg": "mensagens",
-    "ap": "apelido",
+    "ap": "apelido", "pula": "pular",
     "vel": "velocidade", "vol": "volume", "bl": "bloquear", "dbl": "desbloquear",
     "próximo": "proximo", "prox": "proximo", "próx": "proximo",
     "fechar": "fecharpedidos", "abrir": "abrirpedidos", "zerar": "zerarpedidos", "limite": "limitepedidos",
 }
 TODOS_COMANDOS = ["comandos"] + COMANDOS_PUBLICOS + COMANDOS_MOD + COMANDOS_DONO  # só os do núcleo
-# o que cada comando faz (mostrado na página de configurações)
+# o que cada comando faz (mostrado no app)
 DESCRICAO_COMANDO = {
     "comandos": "Fala a lista de comandos ligados. Para você e os mods, fala os de moderação; !comandos chat fala os de todo mundo e !comandos todos fala tudo.",
     "pedir": "Faz um pedido: o que a pessoa escrever depois do comando entra na fila.",
@@ -42,10 +42,11 @@ DESCRICAO_COMANDO = {
     "cancelar": "Tira da fila o pedido de quem usou o comando. Serve para corrigir um pedido errado.",
     "mensagens": "Fala quantas mensagens a pessoa mandou nesta live.",
     "top": "Fala as 3 pessoas que mais mandaram mensagem na live.",
-    "sons": "Fala a lista de sons. Cada som é um comando, como !ai; você cria os sons mais abaixo, em Sons.",
+    "sons": "Fala a lista de sons. Cada som é um comando, como !ai; você cria os sons em Sons e presentes.",
     "copiar": "Copia o texto para o seu Ctrl+C. Só você e os mods podem usar, para ninguém trocar o que você copiou.",
     "mudo": "Para de ler o chat e apaga o que estava esperando. Respostas e avisos também param, mas os pedidos continuam entrando na fila.",
     "voltar": "Volta a ler o chat depois do !mudo.",
+    "pular": "Corta a mensagem (ou o som) que a voz está falando agora e vai para a próxima.",
     "limpar": "Apaga as mensagens que estavam esperando para serem lidas.",
     "apelido": "Dá um apelido para alguém (ex.: apelido fulano Aninha). A voz passa a chamar a pessoa assim.",
     "velocidade": "Muda a velocidade da voz, de -10 a 10.",
@@ -142,7 +143,7 @@ def desativado(cmd: str) -> bool:
 
 def mover_sons_desligados() -> list:
     """Sons que estão em COMANDOS_DESATIVADOS (de versões anteriores, ou escritos lá à mão) passam a
-    ficar desligados no próprio som, que é onde a página e o !ligar mexem. Devolve os que mudaram."""
+    ficar desligados no próprio som, que é onde o app e o !ligar mexem. Devolve os que mudaram."""
     movidos = [c for c in config.COMANDOS_DESATIVADOS if efeitos.nome_de_som(c.lstrip(config.PREFIXO)) in config.SONS]
     if movidos:
         nomes = {efeitos.nome_de_som(c.lstrip(config.PREFIXO)) for c in movidos}
@@ -227,13 +228,15 @@ def tratar_comando(user, nome: str, texto: str, dono: str) -> bool:
     # --- moderação (só você e os MODERADORES) ---
     if eh_mod:
         if cmd == "mudo":
-            fala.pausado = True
-            fala.limpar_fila()
+            fala.mudar_mudo(True)
             eventos.log("[leitura pausada]")
             return True
         if cmd == "voltar":
-            fala.pausado = False
+            fala.mudar_mudo(False)
             fala.falar("Voltei a ler o chat.")
+            return True
+        if cmd == "pular":  # sem resposta falada: ela só atrasaria a próxima mensagem
+            eventos.log("[fala pulada]" if fala.pular_fala() else "[nada para pular: a voz não está falando]")
             return True
         if cmd == "limpar":
             fala.limpar_fila()
@@ -322,7 +325,7 @@ def tratar_comando(user, nome: str, texto: str, dono: str) -> bool:
                 return True
             if config.SERVIDOR_VOZ not in ("gratis", "azure"):
                 fala.falar(f"Agora quem fala é a voz {config.DO_SERVIDOR[config.SERVIDOR_VOZ]}. "
-                      "Para trocar, use a página de configurações.")
+                      "Para trocar, abra as configurações.")
                 return True
             voz = VOZES.get(arg.lower()) or next((v for v in VOZES.values() if v.lower() == arg.lower()), None)
             if not voz:
@@ -386,15 +389,12 @@ def tratar_comando(user, nome: str, texto: str, dono: str) -> bool:
             return True
         if cmd == "remover":
             try:
-                p = pedidos.pedidos.pop(int(arg) - 1) if int(arg) > 0 else None
-            except (ValueError, IndexError):
+                p = pedidos.remover(int(arg))
+            except ValueError:
                 p = None
             if not p:
                 fala.falar(f"Use: exclamação remover e a posição na fila. Tem {len(pedidos.pedidos)} na fila.")
                 return True
-            pedidos.salvar_pedidos()
-            pedidos.devolver_credito(p)
-            eventos.log(f"[pedido removido, de {p['nome']}: {p['texto']}]")
             fala.falar(f"Pedido de {p['nome']} removido. Faltam {len(pedidos.pedidos)}.")
             return True
         if cmd in ("fecharpedidos", "abrirpedidos"):
@@ -416,10 +416,7 @@ def tratar_comando(user, nome: str, texto: str, dono: str) -> bool:
                   "Pedido por presente desligado: todo mundo pode pedir.")
             return True
         if cmd == "zerarpedidos":
-            for p in pedidos.pedidos:
-                pedidos.devolver_credito(p)
-            pedidos.pedidos.clear()
-            pedidos.salvar_pedidos()
+            pedidos.zerar()
             fala.falar("Fila de pedidos zerada.")
             return True
 

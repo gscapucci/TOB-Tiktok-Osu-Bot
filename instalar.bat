@@ -22,7 +22,7 @@ echo.
 
 :bibliotecas
 rem só confere se as bibliotecas existem, sem carregar (bem mais rápido que importar)
-"%PY%" -c "import importlib.util as u, sys; sys.exit(any(u.find_spec(m) is None for m in ['TikTokLive', 'edge_tts', 'comtypes', 'piper', 'kokoro_onnx', 'onnxruntime', 'phonemizer', 'espeakng_loader', 'PyInstaller', 'reportlab', 'packaging']))" >nul 2>&1
+"%PY%" -c "import importlib.util as u, sys; sys.exit(any(u.find_spec(m) is None for m in ['TikTokLive', 'edge_tts', 'comtypes', 'piper', 'kokoro_onnx', 'onnxruntime', 'phonemizer', 'espeakng_loader', 'PySide6', 'PyInstaller', 'reportlab', 'packaging']))" >nul 2>&1
 if not errorlevel 1 goto tosu
 echo Instalando as bibliotecas necessárias. Só acontece na primeira vez...
 "%PY%" -m pip install --disable-pip-version-check -r requirements.txt

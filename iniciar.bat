@@ -1,5 +1,5 @@
 @echo off
-rem Abre o leitor do chat pelo leitor_chat.py, instalando antes o que faltar.
+rem Abre o app pelo leitor_chat.py, instalando antes o que faltar.
 cd /d "%~dp0"
 call "%~dp0instalar.bat"
 if errorlevel 1 (

@@ -17,7 +17,7 @@ from leitor.nucleo import pedidos
 
 # ---------------- Sons: comandos que tocam um áudio (SONS no config.json) ----------------
 EXTENSOES_SOM = (".mp3", ".wav")
-TAMANHO_MAXIMO_SOM = 5 * 1024 * 1024  # arquivo que a página aceita (5 MB já é um áudio bem longo)
+TAMANHO_MAXIMO_SOM = 5 * 1024 * 1024  # arquivo que o app aceita (5 MB já é um áudio bem longo)
 ultimo_som = 0.0  # horário do último som que o chat tocou (para o ESPERA_SOM)
 
 
@@ -87,7 +87,7 @@ def sons_disponiveis() -> dict:
 
 
 # ---------------- Presentes: um presente da live toca um dos sons (PRESENTES no config.json) ----------------
-presentes_vistos = deque(maxlen=30)  # presentes que chegaram desde que o programa abriu (a página sugere)
+presentes_vistos = deque(maxlen=30)  # presentes que chegaram desde que o programa abriu (o app sugere)
 sequencias = {}  # (usuário, presente) -> (horário, quantos até agora): sequência (combo) que já tocou o som
 SEQUENCIA_ESQUECIDA = 60  # sem o aviso de fim da sequência, depois disso ela conta como terminada
 
@@ -225,3 +225,131 @@ def receber_curtidas(total: int):
         return
     eventos.log(f"[{alcancado} curtidas na live: som {config.PREFIXO}{som}]")
     fala.tocar_som(arquivo)
+
+
+# ---------------- Mexer nos sons, presentes e metas (o app usa) ----------------
+# Cada função devolve a mensagem do que fez; um problema vira ValueError com a explicação para a pessoa.
+def adicionar_som(nome: str, origem: str) -> str:
+    """Copia o arquivo para a pasta sons e cria o comando de som."""
+    import shutil
+    nome = nome_de_som(nome)
+    ext = os.path.splitext(origem)[1].lower()
+    if not nome:
+        raise ValueError("Dê um nome ao som, com letras ou números.")
+    if len(nome) > 20:
+        raise ValueError("Nome comprido demais: use até 20 letras.")
+    if nome_reservado(nome):
+        raise ValueError(f"{config.PREFIXO}{nome} já é um comando do programa. Escolha outro nome.")
+    if nome in config.SONS:
+        raise ValueError(f"Já tem um som {config.PREFIXO}{nome}. Apague o antigo antes, ou use outro nome.")
+    if ext not in EXTENSOES_SOM:
+        raise ValueError("Use um arquivo .mp3 ou .wav.")
+    try:
+        tamanho = os.path.getsize(origem)
+    except OSError as e:
+        raise ValueError(f"Não consegui abrir o arquivo ({e}).")
+    if not tamanho:
+        raise ValueError("O arquivo está vazio.")
+    if tamanho > TAMANHO_MAXIMO_SOM:
+        raise ValueError("Arquivo grande demais: o limite é 5 MB.")
+    arquivo, n = nome + ext, 2
+    while os.path.exists(caminho_do_som(arquivo)):  # não estraga um arquivo que já estava na pasta
+        arquivo = f"{nome}_{n}{ext}"
+        n += 1
+    try:
+        os.makedirs(config.PASTA_SONS, exist_ok=True)
+        shutil.copyfile(origem, caminho_do_som(arquivo))
+    except OSError as e:
+        raise ValueError(f"Não consegui copiar o arquivo ({e}).")
+    config.mudar_config({"sons": {**config.SONS, nome: {"arquivo": arquivo, "volume": 100, "ligado": True}}})
+    eventos.log(f"[som {config.PREFIXO}{nome} criado]")
+    return f"Pronto: {config.PREFIXO}{nome} já funciona no chat."
+
+
+def mudar_som(nome: str, volume=None, ligado=None) -> str:
+    if nome not in config.SONS:
+        raise ValueError("Não achei esse som.")
+    som = dict(config.SONS[nome])
+    if volume is not None:
+        som["volume"] = max(0, min(100, int(volume)))
+    if ligado is not None:
+        som["ligado"] = bool(ligado)
+    config.mudar_config({"sons": {**config.SONS, nome: som}})
+    return f"{config.PREFIXO}{nome}: volume {som['volume']}, {'ligado' if som['ligado'] else 'desligado'}."
+
+
+def tocar(som: str) -> str:
+    """Toca um som (botão Tocar do app), mesmo desligado."""
+    arquivo = sons_disponiveis().get(som)
+    if not arquivo:
+        raise ValueError(f"Não achei o som {config.PREFIXO}{som} (ou o arquivo dele, na pasta sons).")
+    fala.tocar_som(arquivo)
+    return f"Tocando {config.PREFIXO}{som}."
+
+
+def apagar_som(nome: str) -> str:
+    """Tira o som, os presentes e as metas que usavam ele, e o arquivo (se for da pasta sons e mais ninguém usar)."""
+    if nome not in config.SONS:
+        raise ValueError("Não achei esse som.")
+    arquivo = config.SONS[nome]["arquivo"]
+    de_presentes = [p for p, s in config.PRESENTES.items() if s == nome]
+    de_metas = [m for m, s in config.METAS_CURTIDAS.items() if s == nome]
+    config.mudar_config({"sons": {n: s for n, s in config.SONS.items() if n != nome},
+                         "presentes": {p: s for p, s in config.PRESENTES.items() if s != nome},
+                         "metas_curtidas": {m: s for m, s in config.METAS_CURTIDAS.items() if s != nome}})
+    eventos.log(f"[som {config.PREFIXO}{nome} apagado]")
+    mensagem = f"Som {config.PREFIXO}{nome} apagado."
+    if de_presentes:
+        mensagem += f" Estes presentes não tocam mais som: {', '.join(de_presentes)}."
+    if de_metas:
+        mensagem += f" Estas metas de curtidas não tocam mais som: {', '.join(de_metas)}."
+    if not os.path.isabs(arquivo) and arquivo not in (s["arquivo"] for s in config.SONS.values()):
+        try:
+            os.remove(caminho_do_som(arquivo))
+        except FileNotFoundError:
+            pass
+        except OSError:
+            mensagem += f" O arquivo {arquivo} ficou na pasta sons (talvez estivesse tocando)."
+    return mensagem
+
+
+def mudar_presente(presente: str, som: str) -> str:
+    """Escolhe o som de um presente (novo ou não)."""
+    presente = presente.strip()
+    som = nome_de_som(som)
+    if not nome_de_som(presente):
+        raise ValueError("Escreva o nome do presente, como aparece em Ao vivo quando ele chega (ex.: Rose).")
+    if len(presente) > 40:
+        raise ValueError("Nome comprido demais.")
+    if som not in config.SONS:
+        raise ValueError("Escolha um dos sons. Para um som novo, crie antes em Sons.")
+    nome = presente_configurado(presente) or presente  # mudar o som de um que já está na lista mantém o nome dele
+    config.mudar_config({"presentes": {**config.PRESENTES, nome: som}})
+    return f"Pronto: o {nome} toca {config.PREFIXO}{som}."
+
+
+def tirar_presente(presente: str) -> str:
+    nome = presente_configurado(presente)
+    if not nome:
+        raise ValueError("Não achei esse presente.")
+    config.mudar_config({"presentes": {p: s for p, s in config.PRESENTES.items() if p != nome}})
+    return f"O {nome} não toca mais som."
+
+
+def mudar_meta(meta, som: str) -> str:
+    texto = re.sub(r"[\s.]", "", str(meta))
+    if not texto.isdigit() or int(texto) < 1:
+        raise ValueError("Escreva de quantas em quantas curtidas (um número inteiro, como 100).")
+    som = nome_de_som(som)
+    if som not in config.SONS:
+        raise ValueError("Escolha um dos sons. Para um som novo, crie antes em Sons.")
+    meta = str(int(texto))
+    config.mudar_config({"metas_curtidas": {**config.METAS_CURTIDAS, meta: som}})
+    return f"Pronto: a cada {chat.numero(int(meta))} curtidas toca {config.PREFIXO}{som}."
+
+
+def tirar_meta(meta: str) -> str:
+    if meta not in config.METAS_CURTIDAS:
+        raise ValueError("Não achei essa meta.")
+    config.mudar_config({"metas_curtidas": {m: s for m, s in config.METAS_CURTIDAS.items() if m != meta}})
+    return f"A meta de {chat.numero(int(meta))} curtidas foi tirada."

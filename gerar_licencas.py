@@ -16,7 +16,7 @@ from packaging.requirements import Requirement
 
 PASTA = os.path.dirname(os.path.abspath(__file__))
 SAIDA = os.path.join(PASTA, "dist", "licencas")
-RAIZES = ["TikTokLive", "edge-tts", "comtypes", "piper-tts", "kokoro-onnx"]  # o que o programa importa (veja requirements.txt)
+RAIZES = ["TikTokLive", "edge-tts", "comtypes", "piper-tts", "kokoro-onnx", "PySide6_Essentials"]  # o que o programa importa (veja requirements.txt)
 REPOSITORIO = "https://github.com/gscapucci/TOB-Tiktok-Osu-Bot"
 
 # pacotes cuja licença precisa de explicação
@@ -26,6 +26,10 @@ OBSERVACOES = {
     "tiktokliveproto": "Mesma licença e mesma exceção do TikTokLive.",
     "edge-tts": "LGPL-3.0. O código do Leitor de Chat é aberto e o gerar_exe.bat gera o .exe de novo, "
                 "então dá para trocar o edge-tts por outra versão.",
+    "pyside6-essentials": "LGPL-3.0 (o Qt, a janela do app). O código do Leitor de Chat é aberto e o "
+                          "gerar_exe.bat gera o .exe de novo, então dá para trocar o Qt por outra versão. Código do "
+                          "Qt: https://download.qt.io/official_releases/qt/",
+    "shiboken6": "LGPL-3.0. Parte do PySide6 (liga o Python ao Qt).",
     "piper-tts": "GPL-3.0. Traz o eSpeak NG (GPL-3.0), que diz como se pronuncia cada palavra. O código do "
                  "Leitor de Chat é aberto e o gerar_exe.bat gera o .exe de novo, como a GPL pede.",
     "phonemizer": "GPL-3.0. Usado pelo Kokoro para a pronúncia. Mesma situação do piper-tts.",
