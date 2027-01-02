@@ -637,6 +637,41 @@ class TestJanelaDaFila(unittest.TestCase):
                 self.assertEqual(janela.como.text(), esperado)
 
 
+class TestAjuda(unittest.TestCase):
+    def test_botao_de_cada_tela_abre_a_parte_certa(self):
+        os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+        from PySide6.QtWidgets import QApplication, QPushButton
+        from leitor.app.janela import Janela
+        from leitor.app.ponte import Ponte
+        from leitor.app.telas.ajuda import achar
+        app = QApplication.instance() or QApplication([])
+        janela = Janela(Ponte())
+        janela.show()
+        botoes = [b for b in janela.findChildren(QPushButton) if b.property("assunto")]
+        self.assertEqual(len(botoes), janela.telas.count() - 1)  # todas menos a própria Ajuda
+        for b in botoes:
+            assunto = b.property("assunto")
+            self.assertIsNotNone(achar(assunto), assunto)
+            b.click()
+            app.processEvents()
+            self.assertTrue(janela.ajuda.isVisible())
+            self.assertEqual(janela.ajuda.lista.currentRow(), achar(assunto)[0])
+            self.assertEqual(janela.ajuda.texto.verticalScrollBar().value() > 0, bool(achar(assunto)[1]), assunto)
+        janela.hide()
+
+    def test_guia_inteiro_vira_html_e_os_links_existem(self):
+        import re
+        from leitor import guia
+        from leitor.app.telas.ajuda import html_da_secao
+        secoes = guia.secoes()
+        self.assertEqual([t.split(".")[0] for t, _ in secoes], [str(i) for i in range(1, len(secoes) + 1)])
+        for titulo, partes in secoes:
+            texto = html_da_secao(titulo, partes)
+            self.assertNotIn("<font", texto)
+            for numero in re.findall(r'href="secao:(\d+)"', texto):
+                self.assertLessEqual(int(numero), len(secoes))
+
+
 class TestEsquema(unittest.TestCase):
     def test_toda_opcao_aparece_no_app(self):
         fora = set(config.OPCOES) - set(esquema.POR_CHAVE) - set(esquema.TELAS_PROPRIAS)

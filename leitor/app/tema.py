@@ -27,6 +27,12 @@ QListWidget#nav {{ background: transparent; border: none; outline: 0; font-size:
 QListWidget#nav::item {{ color: {APAGADO}; padding: 10px 12px; margin: 2px 10px; border-radius: 8px; }}
 QListWidget#nav::item:hover {{ background: #1D212B; color: {TEXTO}; }}
 QListWidget#nav::item:selected {{ background: #3A2333; color: white; }}
+QListWidget#topicos {{ background: transparent; border: none; outline: 0; }}
+QListWidget#topicos::item {{ color: {APAGADO}; padding: 8px 10px; margin: 1px 0; border-radius: 8px; }}
+QListWidget#topicos::item:hover {{ background: {CARTAO}; color: {TEXTO}; }}
+QListWidget#topicos::item:selected {{ background: #3A2333; color: white; }}
+QTextBrowser#guia {{ background: {CARTAO}; border: 1px solid {BORDA}; border-radius: 12px; padding: 10px 14px;
+                     selection-background-color: {ROSA}; selection-color: white; }}
 QStatusBar {{ background: {LADO}; color: {APAGADO}; }}
 QStatusBar QLabel {{ color: {APAGADO}; padding: 3px 8px; }}
 QStatusBar::item {{ border: none; }}
@@ -121,7 +127,7 @@ def barra_escura(janela):
 GLIFOS = {"ao_vivo": 0xE720, "pedidos": 0xEA37, "sons": 0xE8D6, "comandos": 0xE765, "configuracoes": 0xE713,
           "pasta": 0xE838, "conectar": 0xE768, "desconectar": 0xE71A, "teste": 0xE9D5, "mudo": 0xE74F, "pular": 0xE893,
           "limpar": 0xE894, "voz": 0xE767, "mais": 0xE710, "apagar": 0xE74D, "janela": 0xE8A7, "tocar": 0xE768,
-          "cadeado": 0xE72E, "editar": 0xE70F, "menos": 0xE738}
+          "cadeado": 0xE72E, "editar": 0xE70F, "menos": 0xE738, "ajuda": 0xE897}
 FONTE_ICONES = "Segoe MDL2 Assets"
 
 
@@ -255,6 +261,14 @@ def cabecalho(titulo: str, subtitulo: str, *botoes) -> QHBoxLayout:
     for b in botoes:
         linha.addWidget(b, 0, Qt.AlignVCenter)
     return linha
+
+
+def botao_ajuda(assunto: str) -> QPushButton:
+    """Abre a tela Ajuda na parte com esse título (um dos títulos de leitor/guia.py)."""
+    b = botao("Ajuda", "ajuda", lambda: b.window().mostrar_ajuda(assunto), discreto=True,
+              dica="Abre o guia na parte que explica esta tela.")
+    b.setProperty("assunto", assunto)
+    return b
 
 
 def cartao() -> QFrame:

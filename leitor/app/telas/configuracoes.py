@@ -13,7 +13,8 @@ class Configuracoes(QWidget):
         super().__init__()
         self.janela = janela
         caixa = tela_que_rola(self)
-        caixa.addLayout(tema.cabecalho("Configurações", "O que você muda aqui grava sozinho e vale na hora."))
+        caixa.addLayout(tema.cabecalho("Configurações", "O que você muda aqui grava sozinho e vale na hora.",
+                                       tema.botao_ajuda("Ligando e desligando funções")))
         self.forms = []
 
         def secao(titulo, nome_secao, extra=None):

@@ -22,7 +22,7 @@ class Pedidos(QWidget):
         self.b_proximo = tema.botao("Próximo", "pular", pedidos.proximo_pedido, principal=True,
                                     dica="Tira o primeiro da fila e atende (como o !proximo).")
         caixa.addLayout(tema.cabecalho("Pedidos", "O que o chat pediu, na ordem de chegada.",
-                                       self.b_janela, self.b_proximo))
+                                       tema.botao_ajuda("Pedidos do chat"), self.b_janela, self.b_proximo))
 
         c = tema.cartao()
         dentro = QVBoxLayout(c)

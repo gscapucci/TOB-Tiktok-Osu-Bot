@@ -16,7 +16,7 @@ class Comandos(QWidget):
         super().__init__()
         self.caixa = tela_que_rola(self)
         self.caixa.addLayout(tema.cabecalho("Comandos e atalhos", "Teclas para usar durante o jogo, e o que o "
-                                            "chat pode ou não usar."))
+                                            "chat pode ou não usar.", tema.botao_ajuda("Comandos personalizados")))
 
         # --- atalhos de teclado
         grupo = QGroupBox("Atalhos de teclado")

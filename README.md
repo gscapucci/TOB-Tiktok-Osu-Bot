@@ -27,8 +27,9 @@ e se conecta ao osu! (via tosu) para falar sobre o mapa, o PP e o seu perfil.
    Twitch e do YouTube e o jogo; tudo fica guardado e, das próximas vezes, ele conecta sozinho
 3. **Comece a live**, antes ou depois de abrir o programa, tanto faz
 
-O menu do lado esquerdo tem cinco telas: **Ao vivo** (conexões, chat e modo de teste), **Pedidos**, **Sons e
-presentes**, **Comandos e atalhos** e **Configurações**. Só um Leitor de Chat pode ficar aberto por vez.
+O menu do lado esquerdo tem seis telas: **Ao vivo** (conexões, chat e modo de teste), **Pedidos**, **Sons e
+presentes**, **Comandos e atalhos**, **Configurações** e **Ajuda** (o guia de uso; o botão **Ajuda** das outras telas abre ele
+na parte certa). Só um Leitor de Chat pode ficar aberto por vez.
 
 O programa abre o **tosu** (`tosu\tosu.exe`) sozinho, em segundo plano (sem janela), se ele ainda
 não estiver aberto, e fecha ele junto no final (se foi o programa que abriu). O painel do tosu não abre no navegador; se quiser que
@@ -91,14 +92,14 @@ precisa de senha nem de chave. O programa acha a live sozinho quando ela começa
 | `leitor_chat.py` | Abre o programa. O código fica na pasta `leitor`. |
 | `tosu\tosu.exe` | O tosu, que lê os dados do osu! (do GitHub oficial `tosuapp/tosu`). Se não estiver na pasta, o `instalar.bat` baixa a versão mais recente; depois ele mesmo se atualiza. |
 | `README.md` | Este manual. |
-| `Guia de uso - Leitor de Chat.pdf` | Guia de uso passo a passo, em PDF. |
+| `Guia de uso - Leitor de Chat.pdf` | Guia de uso passo a passo, em PDF. É o mesmo texto da tela **Ajuda** do programa. |
 
 Arquivos para quem for mexer no código:
 
 | Arquivo | Para que serve |
 |---|---|
 | `gerar_exe.bat` | Gera o `LeitorChat.exe` de novo, na pasta `dist\`. |
-| `gerar_manual.bat` | Gera o guia em PDF de novo (usa o `gerar_manual.py`). |
+| `gerar_manual.bat` | Gera o guia em PDF de novo (usa o `gerar_manual.py`). O texto fica em `leitor\guia.py`, o mesmo da tela Ajuda. |
 | `gerar_licencas.py` | Gera a pasta `dist\licencas\` com as licenças de tudo o que vai no zip (bibliotecas do `.exe`, Python e tosu). |
 | `gerar_zip.py` | Gera o zip de distribuição em `dist\` (`python gerar_zip.py v0.1.1`), sem o `config.json` nem os dados das lives. Rode depois dos outros scripts de gerar. |
 | `LICENSE` | A licença do projeto (MIT). |

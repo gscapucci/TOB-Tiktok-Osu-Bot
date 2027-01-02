@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (QHBoxLayout, QLabel, QListWidget, QListWidgetItem
                                QWidget)
 
 from leitor.app import tema
+from leitor.app.telas.ajuda import Ajuda
 from leitor.app.telas.ao_vivo import AoVivo
 from leitor.app.telas.comandos import Comandos
 from leitor.app.telas.configuracoes import Configuracoes
@@ -64,10 +65,12 @@ class Janela(QMainWindow):
         self.ao_vivo = AoVivo(ponte, self)
         self.pedidos = Pedidos(ponte)
         self.configuracoes = Configuracoes(ponte, self)
+        self.ajuda = Ajuda()
         for nome, desenho, tela in (("Ao vivo", "ao_vivo", self.ao_vivo), ("Pedidos", "pedidos", self.pedidos),
                                     ("Sons e presentes", "sons", Sons(ponte)),
                                     ("Comandos e atalhos", "comandos", Comandos(ponte)),
-                                    ("Configurações", "configuracoes", self.configuracoes)):
+                                    ("Configurações", "configuracoes", self.configuracoes),
+                                    ("Ajuda", "ajuda", self.ajuda)):
             self.menu.addItem(QListWidgetItem(tema.icone(desenho, tema.APAGADO, tema.ROSA_CLARO), "  " + nome))
             embrulho = QWidget()
             e = QVBoxLayout(embrulho)
@@ -93,6 +96,11 @@ class Janela(QMainWindow):
         for i in range(self.telas.count()):
             if self.telas.widget(i).layout().itemAt(0).widget() is tela:
                 self.menu.setCurrentRow(i)
+
+    def mostrar_ajuda(self, assunto):
+        """O botão Ajuda de cada tela: abre o guia na parte que fala dela."""
+        self.mostrar_tela(self.ajuda)
+        self.ajuda.abrir(assunto)
 
     def conectar(self):
         motivo = sessao.conectar()

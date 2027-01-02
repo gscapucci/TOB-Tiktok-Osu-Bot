@@ -27,7 +27,7 @@ class AoVivo(QWidget):
                                   dica="Sem live: o que você escrever embaixo entra como mensagem do chat, "
                                        "para testar a voz, os comandos, os sons e os pedidos.")
         caixa.addLayout(tema.cabecalho("Ao vivo", "O que está acontecendo na sua live.",
-                                       self.b_teste, self.b_conectar))
+                                       tema.botao_ajuda("Passo a passo de cada live"), self.b_teste, self.b_conectar))
 
         # --- como está cada coisa: um cartão para cada
         estados = QHBoxLayout()

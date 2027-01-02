@@ -1,6 +1,7 @@
 """Configurações: valores padrão, config.json, conferir e aplicar as opções."""
 
 
+import copy
 import json
 import os
 import sys
@@ -158,6 +159,9 @@ LIMITES = {"VELOCIDADE": (-10, 10), "VOLUME": (0, 100), "TAMANHO_MAXIMO": (1, No
 
 def config_atual() -> dict:
     return {chave: globals()[nome] for chave, nome in OPCOES.items()}
+
+
+PADROES = copy.deepcopy(config_atual())  # como vem de fábrica, antes de ler o config.json (o guia mostra)
 
 
 def salvar_config():

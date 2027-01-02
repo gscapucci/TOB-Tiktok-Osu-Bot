@@ -15,7 +15,8 @@ class Sons(QWidget):
     def __init__(self, ponte):
         super().__init__()
         caixa = tela_que_rola(self)
-        caixa.addLayout(tema.cabecalho("Sons e presentes", "Sons que o chat toca com comandos, presentes e curtidas."))
+        caixa.addLayout(tema.cabecalho("Sons e presentes", "Sons que o chat toca com comandos, presentes e curtidas.",
+                                       tema.botao_ajuda("Sons")))
 
         # --- sons
         grupo = QGroupBox("Sons")

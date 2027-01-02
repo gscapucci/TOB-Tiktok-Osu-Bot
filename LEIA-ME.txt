@@ -2,7 +2,7 @@
 Lê o chat da sua live do TikTok, da Twitch e do YouTube em voz alta, responde a comandos
 e se conecta ao osu! para falar do mapa, do PP e do seu rank.
 
-O guia completo está no arquivo "Guia de uso - Leitor de Chat.pdf".
+O guia completo está na tela Ajuda do programa e no arquivo "Guia de uso - Leitor de Chat.pdf".
 
 
 ANTES DE TUDO
