@@ -134,6 +134,16 @@ s.append(atencao("Se aparecer <b>Não achei a live de @fulano</b>, o usuário po
                  "<b>Configurações</b> e clique em <b>Conectar de novo</b>. Quem nunca fez live também vê essa "
                  "mensagem até começar a primeira."))
 
+s.append(p("Atualizando o programa", h2))
+s.append(p("Ao abrir, o programa procura sozinho uma versão nova. Quando tem, o botão no fim do menu, onde fica a versão, "
+           "vira <b>Atualizar</b>."))
+s.append(passos([
+    ("Clique em Atualizar", "Ele baixa a versão nova (uns 180 MB) enquanto você continua usando o programa."),
+    ("Clique em Reiniciar e atualizar", "Aparece quando termina de baixar. O programa fecha e abre de novo já na versão nova. "
+                                        "Se preferir, continue a live: ele instala quando você fechar o programa."),
+]))
+s.append(dica("As suas configurações, sons, apelidos e registros continuam. Reiniciar apaga a fila de pedidos. Para procurar "
+              "de novo sem fechar o programa, clique na versão, no fim do menu."))
 s.append(p("Twitch", h2))
 s.append(p("O programa também lê o chat da <b>Twitch</b>, sozinho ou junto com as outras, para quem faz live em mais de "
            "um lugar ao mesmo tempo. Preencha o canal (o que vem depois de twitch.tv/) na primeira vez ou em "
@@ -783,6 +793,7 @@ s.append(tabela(["Arquivo", "O que tem"], [
     ["<b>registros\\erros.log</b>", "Erros do programa, se acontecerem. Mande este arquivo se precisar de ajuda."],
     ["<b>vozes\\</b>", "As vozes do Piper e do Kokoro, se você usar."],
     ["<b>sons\\</b>", "Os arquivos dos sons. Qual comando toca cada um fica no config.json, em sons."],
+    ["<b>atualizacao_leitorchat\\</b>", "A versão nova, enquanto é baixada. O programa apaga sozinho."],
     ["<b>config.json</b>", "As configurações (seção 9). O programa cria na primeira vez que abre; "
                            "se apagar, ele cria de novo com os valores padrão."],
 ], [55, 115]))

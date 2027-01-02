@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (QHBoxLayout, QLabel, QListWidget, QListWidgetItem
                                QWidget)
 
 from leitor.app import tema
+from leitor.app.atualizar import BotaoAtualizar
 from leitor.app.telas.ajuda import Ajuda
 from leitor.app.telas.ao_vivo import AoVivo
 from leitor.app.telas.comandos import Comandos
@@ -56,7 +57,12 @@ class Janela(QMainWindow):
         l.addWidget(self.menu, 1)
         pasta = tema.botao("Abrir a pasta do programa", "pasta", discreto=True,
                            ao_clicar=lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(config.PASTA)))
-        l.addWidget(pasta, 0, Qt.AlignHCenter)
+        self.atualizar = BotaoAtualizar()
+        embaixo = QVBoxLayout()
+        embaixo.setSpacing(4)
+        embaixo.addWidget(self.atualizar, 0, Qt.AlignHCenter)
+        embaixo.addWidget(pasta, 0, Qt.AlignHCenter)
+        l.addLayout(embaixo)
         caixa.addWidget(lado)
 
         self.telas = QStackedWidget()

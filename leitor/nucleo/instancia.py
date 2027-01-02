@@ -23,3 +23,13 @@ def ja_aberto() -> bool:
     k32.CreateMutexW.argtypes = [wintypes.LPVOID, wintypes.BOOL, wintypes.LPCWSTR]
     _trava = k32.CreateMutexW(None, False, "Local\\LeitorDeChat")
     return ctypes.get_last_error() == 183  # ERROR_ALREADY_EXISTS
+
+
+def soltar():
+    """O programa está fechando e vai abrir outro no lugar (a versão nova)."""
+    global _trava
+    if _trava:
+        import ctypes
+        from ctypes import wintypes
+        ctypes.WinDLL("kernel32").CloseHandle(wintypes.HANDLE(_trava))
+        _trava = None

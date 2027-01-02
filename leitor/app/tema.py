@@ -127,7 +127,7 @@ def barra_escura(janela):
 GLIFOS = {"ao_vivo": 0xE720, "pedidos": 0xEA37, "sons": 0xE8D6, "comandos": 0xE765, "configuracoes": 0xE713,
           "pasta": 0xE838, "conectar": 0xE768, "desconectar": 0xE71A, "teste": 0xE9D5, "mudo": 0xE74F, "pular": 0xE893,
           "limpar": 0xE894, "voz": 0xE767, "mais": 0xE710, "apagar": 0xE74D, "janela": 0xE8A7, "tocar": 0xE768,
-          "cadeado": 0xE72E, "editar": 0xE70F, "menos": 0xE738, "ajuda": 0xE897}
+          "cadeado": 0xE72E, "editar": 0xE70F, "menos": 0xE738, "ajuda": 0xE897, "atualizar": 0xE895}
 FONTE_ICONES = "Segoe MDL2 Assets"
 
 

@@ -672,6 +672,118 @@ class TestAjuda(unittest.TestCase):
                 self.assertLessEqual(int(numero), len(secoes))
 
 
+class TestAtualizacao(unittest.TestCase):
+    def setUp(self):
+        from leitor.nucleo import atualizacao
+        self.a = atualizacao
+        t = tempfile.TemporaryDirectory()
+        self.addCleanup(t.cleanup)
+        self.pasta = t.name
+        troca = os.path.join(self.pasta, "atualizacao_leitorchat")
+        for alvo, nome, valor in ((config, "PASTA", self.pasta), (atualizacao, "PASTA_TROCA", troca),
+                                  (atualizacao, "NOVOS", os.path.join(troca, "novos"))):
+            m = mock.patch.object(alvo, nome, valor)
+            m.start()
+            self.addCleanup(m.stop)
+        self.exe = self.por("LeitorChat.exe", "velho")
+        self.por("config.json", "meu")
+        self.por("tosu/tosu.exe", "tosu daqui")
+
+    def por(self, nome, texto):
+        caminho = os.path.join(self.pasta, *nome.split("/"))
+        os.makedirs(os.path.dirname(caminho), exist_ok=True)
+        with open(caminho, "w") as f:
+            f.write(texto)
+        return caminho
+
+    def ler(self, nome):
+        with open(os.path.join(self.pasta, *nome.split("/"))) as f:
+            return f.read()
+
+    def baixar(self, arquivos, sha256=None):
+        import hashlib
+        import io
+        import zipfile
+        b = io.BytesIO()
+        with zipfile.ZipFile(b, "w") as z:
+            for nome, texto in arquivos.items():
+                z.writestr(nome, texto)
+        dados = b.getvalue()
+        nova = self.a.Nova("v9.0.0", "", "", len(dados), sha256 or hashlib.sha256(dados).hexdigest())
+        with mock.patch.object(self.a, "_abrir", lambda *_: io.BytesIO(dados)):
+            self.a.baixar(nova)
+
+    NOVA = {"LeitorChat/LeitorChat.exe": "novo", "LeitorChat/sons/ai.mp3": "som", "LeitorChat/tosu/tosu.exe": "do zip"}
+
+    def test_procurar(self):
+        import io
+        import json
+
+        def achar(versao, **mudar):
+            asset = {"name": f"LeitorChat-{versao}.zip", "browser_download_url": self.a.BAIXAR_DE + "x.zip", "size": 1,
+                     "digest": "sha256:ab", **mudar}
+            r = json.dumps({"tag_name": versao, "html_url": "pagina", "assets": [asset]}).encode()
+            with mock.patch.object(self.a, "_abrir", lambda *_: io.BytesIO(r)), mock.patch.object(self.a, "VERSAO", "2.9.0"):
+                return self.a.procurar()
+        self.assertEqual(achar("v2.10.0").versao, "v2.10.0")  # 10 é mais que 9
+        for versao in ("v2.9.0", "v2.8.5", "teste"):
+            self.assertIsNone(achar(versao))
+        self.assertIsNone(achar("v3.0.0", digest=None))  # sem como conferir, não oferece
+        self.assertIsNone(achar("v3.0.0", browser_download_url="https://outro.site/x.zip"))
+
+    def test_baixar_e_trocar(self):
+        self.baixar(self.NOVA)
+        self.assertEqual(self.ler("LeitorChat.exe"), "velho")  # baixar não mexe em nada do programa
+        self.a.trocar(self.exe)
+        self.assertEqual(self.ler("LeitorChat.exe"), "novo")
+        self.assertEqual(self.ler("sons/ai.mp3"), "som")
+        self.assertEqual(self.ler("config.json"), "meu")
+        self.assertEqual(self.ler("tosu/tosu.exe"), "tosu daqui")
+        self.a.limpar()
+        self.assertFalse(os.path.exists(self.a.PASTA_TROCA))
+
+    def test_arquivo_ruim_nao_deixa_nada(self):
+        for arquivos, sha256 in ((self.NOVA, "0" * 64), ({"LeitorChat/outro.txt": "x"}, None),
+                                 ({**self.NOVA, "LeitorChat/../fora.txt": "x"}, None)):
+            with self.assertRaises(ValueError):
+                self.baixar(arquivos, sha256)
+            self.assertFalse(os.path.exists(self.a.PASTA_TROCA))
+            self.assertEqual(self.ler("LeitorChat.exe"), "velho")
+
+    def test_se_o_exe_novo_nao_entra_o_antigo_volta(self):
+        self.baixar(self.NOVA)
+        os.remove(os.path.join(self.a.NOVOS, "LeitorChat.exe"))
+        with self.assertRaises(OSError):
+            self.a.trocar(self.exe)
+        self.assertEqual(self.ler("LeitorChat.exe"), "velho")
+        self.assertFalse(os.path.exists(os.path.join(self.pasta, "sons")))
+
+    def test_botao(self):
+        os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+        from PySide6.QtWidgets import QApplication
+        from leitor.app.atualizar import BotaoAtualizar
+        app = QApplication.instance() or QApplication([])
+        self.assertIsNotNone(app)
+        b = BotaoAtualizar()
+        b.show()
+        nova = self.a.Nova("v9.0.0", "", "", 1, "")
+        with mock.patch.object(self.a, "trocar") as trocou, mock.patch.object(self.a, "reabrir") as reabriu:
+            b.ao_fechar()
+            trocou.assert_not_called()
+            b._achou(nova, False)
+            self.assertEqual(b.text(), "Atualizar para v9.0.0")
+            b._terminou("sem internet")
+            self.assertEqual(b.text(), "Atualizar para v9.0.0")  # dá para tentar de novo
+            b._terminou("")
+            b.ao_fechar()  # fechou sem clicar: instala, mas não abre de novo
+            trocou.assert_called_once()
+            reabriu.assert_not_called()
+            b.click()
+            self.assertFalse(b.isVisible())
+            b.ao_fechar()
+            reabriu.assert_called_once()
+
+
 class TestEsquema(unittest.TestCase):
     def test_toda_opcao_aparece_no_app(self):
         fora = set(config.OPCOES) - set(esquema.POR_CHAVE) - set(esquema.TELAS_PROPRIAS)

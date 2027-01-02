@@ -101,7 +101,7 @@ Arquivos para quem for mexer no código:
 | `gerar_exe.bat` | Gera o `LeitorChat.exe` de novo, na pasta `dist\`. |
 | `gerar_manual.bat` | Gera o guia em PDF de novo (usa o `gerar_manual.py`). O texto fica em `leitor\guia.py`, o mesmo da tela Ajuda. |
 | `gerar_licencas.py` | Gera a pasta `dist\licencas\` com as licenças de tudo o que vai no zip (bibliotecas do `.exe`, Python e tosu). |
-| `gerar_zip.py` | Gera o zip de distribuição em `dist\` (`python gerar_zip.py v0.1.1`), sem o `config.json` nem os dados das lives. Rode depois dos outros scripts de gerar. |
+| `gerar_zip.py` | Gera o zip de distribuição em `dist\` (`python gerar_zip.py v0.1.1`), sem o `config.json` nem os dados das lives. Antes, mude a `VERSAO` em `leitor\__init__.py` e rode os outros scripts de gerar. |
 | `LICENSE` | A licença do projeto (MIT). |
 | `instalar.bat` | Instala o que falta: o Python 3.13 (pelo winget), as bibliotecas do `requirements.txt` e o tosu (uns 50 MB). Os outros `.bat` já chamam ele sozinhos. Se o download do tosu falhar, o chat funciona do mesmo jeito, só os recursos de osu! ficam sem resposta. |
 | `requirements.txt` | Lista das bibliotecas Python e versões usadas. |
@@ -168,7 +168,10 @@ Se você apagar o `config.json`, o programa cria um novo com os valores padrão.
 Se faltar alguma opção (por exemplo, uma opção nova de uma versão mais nova do
 programa), ele acrescenta só ela, com o valor padrão, sem mexer nas outras.
 
-**Para atualizar o programa**, extraia o zip da versão nova por cima da pasta.
+**Para atualizar o programa**, use o botão no fim do menu. Ao abrir, o programa procura uma versão nova no GitHub; quando
+tem, o botão vira **Atualizar**: ele baixa em segundo plano, confere o arquivo (SHA-256) e, em **Reiniciar e atualizar**
+(ou quando você fechar o programa), troca os arquivos. Da v2.4.0 para trás não tem o botão: extraia o zip da versão nova
+por cima da pasta, o que continua funcionando sempre. Rodando pelo código, o botão só abre a página da versão nova.
 O zip não traz o `config.json` (nem `apelidos.txt`, `pedidos.txt`, `pedidos_por_presente.json` e
 `registros\`), então as suas configurações continuam as mesmas.
 

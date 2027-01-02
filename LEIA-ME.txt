@@ -225,6 +225,8 @@ ARQUIVOS
 
 
 ATUALIZAR PARA UMA VERSÃO NOVA
-  Extraia o zip novo por cima desta pasta, substituindo os arquivos.
+  O programa avisa quando sai uma versão nova: clique em Atualizar, no fim do
+  menu, e depois em Reiniciar e atualizar.
+  Ou extraia o zip novo por cima desta pasta, substituindo os arquivos.
   As suas configurações (config.json), apelidos, pedidos e registros
   continuam: o zip não traz esses arquivos.

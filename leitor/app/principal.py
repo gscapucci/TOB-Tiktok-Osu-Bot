@@ -10,7 +10,7 @@ from PySide6.QtCore import QLibraryInfo, QLocale, QTranslator
 from PySide6.QtWidgets import QApplication, QMessageBox
 
 from leitor.app import tema
-from leitor.nucleo import config, eventos, instancia, sessao
+from leitor.nucleo import atualizacao, config, eventos, instancia, sessao
 
 
 def guardar_erros():
@@ -54,6 +54,8 @@ def main():
     from leitor.app.janela import Janela
     janela = Janela(ponte)
     janela.show()
+    threading.Thread(target=atualizacao.limpar, daemon=True, name="limpar atualização").start()
+    janela.atualizar.procurar()
 
     teste = any(a.lower() in ("teste", "--teste") for a in sys.argv[1:])
     if teste:
@@ -64,4 +66,6 @@ def main():
             janela.conectar()
     else:
         janela.conectar()
-    return app.exec()
+    codigo = app.exec()
+    janela.atualizar.ao_fechar()  # por último: depois de trocar o .exe, não dá para carregar mais nada dele
+    return codigo

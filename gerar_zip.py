@@ -3,7 +3,7 @@ Gera o zip de distribuição em dist, por exemplo dist/LeitorChat-v0.1.1.zip.
 
 Uso:
     python gerar_zip.py v0.1.1
-    (antes: gerar_exe.bat, gerar_manual.bat e gerar_licencas.py)
+    (antes: mude a VERSAO em leitor/__init__.py e rode gerar_exe.bat, gerar_manual.bat e gerar_licencas.py)
 
 O config.json, contadores.json, apelidos.txt, pedidos.txt, pedidos_por_presente.json e registros não vão no zip: são de quem usa,
 e assim extrair uma versão nova por cima não apaga nada disso. Da pasta sons, só vão os
@@ -13,6 +13,8 @@ import ast
 import os
 import sys
 import zipfile
+
+from leitor import VERSAO
 
 PASTA = os.path.dirname(os.path.abspath(__file__))
 DIST = os.path.join(PASTA, "dist")
@@ -44,6 +46,12 @@ for _arquivo in sons_padrao():
 def main():
     if len(sys.argv) != 2:
         sys.exit("Uso: python gerar_zip.py v0.1.1")
+    # é pela versão dentro do .exe que o app sabe se tem atualização: errada, ele se atualizaria para sempre
+    if sys.argv[1] != f"v{VERSAO}":
+        sys.exit(f"A versão em leitor/__init__.py é {VERSAO}, e não {sys.argv[1]}. Mude lá e gere o .exe de novo.")
+    exe = ARQUIVOS["LeitorChat.exe"]
+    if os.path.exists(exe) and os.path.getmtime(exe) < os.path.getmtime(os.path.join(PASTA, "leitor", "__init__.py")):
+        sys.exit("O LeitorChat.exe é mais antigo que o leitor/__init__.py (a versão). Gere o .exe de novo.")
     faltando = [a for a in list(ARQUIVOS.values()) + [LICENCAS] if not os.path.exists(a)]
     if faltando:
         sys.exit("Faltam arquivos (rode antes os outros scripts de gerar):\n  " + "\n  ".join(faltando))
